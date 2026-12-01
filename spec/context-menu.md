@@ -209,7 +209,5 @@ Compared to the previous complex context menu implementation:
 ## Future Enhancements
 
 Potential improvements:
-- Add quick toggle to switch between full page and selection-only modes
 - Show preview of what will be clipped before submitting
-- Add keyboard shortcuts for common clipping actions
 - Remember last-used clip settings per domain

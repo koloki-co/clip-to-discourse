@@ -263,16 +263,12 @@ These are deliberately excluded from initial implementation:
 - Automatic bookmarking sync
 - Background scraping
 - AI summarisation
-- Tag suggestion
 - Cross-device sync beyond Chrome storage
-- Multi-account Discourse switching
 
 ## 10. Future Enhancements (Post-MVP)
 
 - Bookmark-triggered clipping
-- Context-menu “Clip this page”
 - Daily log topic mode
-- Tagging UI
 - Highlight-to-clip
 - Server-side relay (n8n)
 - Firefox / Safari ports

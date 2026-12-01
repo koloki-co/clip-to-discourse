@@ -35,7 +35,7 @@ This indicator appears at the top of the popup (below the header) to confirm tha
 
 ### Using Selected Text in Clips
 
-The extension now includes a dedicated "Text Selection" clip style that automatically uses your selected text. When a selection is detected:
+The built-in **Text selection** clip style (R21) uses the selected text rather than the full page. When a selection is detected:
 
 1. The popup shows: "📝 Selection detected: X characters, Y words"
 2. The "Text Selection" clip style is automatically selected
@@ -209,7 +209,6 @@ Compared to the previous complex context menu implementation:
 ## Future Enhancements
 
 Potential improvements:
-- Add a preset "Clip Selection" style that automatically uses selection-focused template
 - Add quick toggle to switch between full page and selection-only modes
 - Show preview of what will be clipped before submitting
 - Add keyboard shortcuts for common clipping actions

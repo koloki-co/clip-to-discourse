@@ -17,7 +17,7 @@ This run may squash-merge eligible Dependabot PRs, create or edit its own sticky
 
 - Verify the PR was opened by `dependabot[bot]`, targets the default branch and contains only routine patch or minor updates. Review the diff, release notes and lockfile or Action pins. Check compatibility with the project's Node and Chromium baselines. Leave breaking changes, hand-edited bot PRs and uncertain changes for Marcus.
 - Require applicable CI to be green on the exact reviewed head, no conflicts, and all normal review requirements met. Pending, missing, skipped or failed checks do not count as passing. For release-tool changes, also verify `npm run release:dry` in an isolated checkout without secrets or write credentials. Never run a real release as a test.
-- Recheck the head and mergeability immediately before squash-merging with `gh pr merge --squash --match-head-commit <sha>`. Verify the result and refresh the base and checks before the next merge. Do not enable auto-merge as a substitute for reviewing an exact commit.
+- Recheck the head and mergeability immediately before squash-merging with `gh pr merge "$pr_number" --squash --match-head-commit "$reviewed_sha"`. Pass the reviewed PR number explicitly so GitHub CLI does not infer a PR from the current branch. Use the full reviewed head SHA to guard against changes after review. Verify the result and refresh the base and checks before the next merge. Do not enable auto-merge as a substitute for reviewing an exact commit.
 
 ## 2. Review contributor PRs quietly
 

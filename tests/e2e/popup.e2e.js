@@ -13,7 +13,7 @@ async function selectFixtureText(page) {
   });
 }
 
-test("detects selected text and posts it to the chosen category", async ({
+test("posts only the selected text and source metadata using the default template", async ({
   extension,
   fixtureSite,
   mockDiscourse,
@@ -42,7 +42,9 @@ test("detects selected text and posts it to the chosen category", async ({
   const postRequest = mockDiscourse.requests.find((request) => request.path === "/posts.json");
   expect(postRequest.headers["api-key"]).toBe("e2e-not-a-secret-a");
   expect(postRequest.body.category).toBe(2);
-  expect(postRequest.body.raw).toContain("Important **selected text** for clipping.");
+  expect(postRequest.body.raw).toBe(
+    `### Playwright Fixture Article\n${fixtureSite.url}\n\nImportant **selected text** for clipping.\n\n${fixtureSite.url}`
+  );
   expect(postRequest.body.title).toBe("Clip: Playwright Fixture Article");
 });
 

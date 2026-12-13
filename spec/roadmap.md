@@ -15,7 +15,7 @@ Legend: [ ] not started. Every item has a stable `Rxx` code; do not renumber or 
 
 Gate items that must close before bumping to `1.0.0`.
 
-- [ ] **R06 - Complete the data disclosure form with current permissions** using `privacy-permission-justification.md` now that R68 has removed `notifications`.
+- [ ] **R06 - Verify the Chrome Web Store Privacy practices form** against the released manifest and actual data handling. Review the [permission justifications](../privacy-permission-justification.md), then confirm or update the saved form in the Developer Dashboard.
 
 ### Security And Privacy
 
@@ -28,13 +28,13 @@ Gate items that must close before bumping to `1.0.0`.
 ### User Experience
 
 #### Enhanced Selection Clipping
-- [ ] **R22 - Support multiple selections or ranges**
+- [ ] **R22 - Support clipping disjoint text ranges** where the browser supports [multi-range selections](https://developer.mozilla.org/en-US/docs/Web/API/Selection/rangeCount). The current Markdown extraction reads only the first range. Use Firefox to verify that formatting survives across ranges.
 
 ### Platform Expansion
 
 #### Firefox Support
-- [ ] **R37 - Verify Firefox Manifest V3 API compatibility** for `scripting.executeScript`, `action`, `storage.sync`, and `permissions.request`.
-- [ ] **R38 - Add Firefox-specific manifest settings** including `browser_specific_settings.gecko.id` and `strict_min_version`.
+- [ ] **R37 - Verify Firefox Manifest V3 API compatibility** for `scripting.executeScript`, `action.openPopup`, `storage.sync`, and the `identity` redirect flow for older Discourse sites. Test optional host access separately in R40.
+- [ ] **R38 - Add Firefox-specific manifest settings** for the [background event page](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/background#cross-browser_manifest_v3_background_scripts), extension ID, minimum Firefox version and [required data collection declaration](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/browser_specific_settings#data_collection_permissions).
 - [ ] **R39 - Decide whether to retain `chrome.*` or adopt `browser.*` with a polyfill**
 - [ ] **R40 - Verify the optional host permissions flow on Firefox**
 - [ ] **R41 - Add a Firefox build target using `web-ext build`**
@@ -46,8 +46,8 @@ Gate items that must close before bumping to `1.0.0`.
 ## Technical Debt And Maintenance
 
 ### Code Quality
-- [ ] **R45 - Review and refactor payload building for better testability**
-- [ ] **R46 - Consolidate error handling patterns across modules**
+- [ ] **R45 - Share destination ID validation between clipping paths**. The popup and keyboard shortcut currently parse category and topic IDs separately. Cover missing and invalid IDs for both new topics and replies with focused tests.
+- [ ] **R46 - Make connection errors consistent across the popup and Settings**. HTTP responses already use the shared Discourse error formatter; give network failures and unreadable responses actionable messages too.
 
 ### Performance
-- [ ] **R51 - Cache compiled templates if profiling shows a useful benefit**
+- [ ] **R51 - Measure template rendering during clipping**. Cache parsed templates only if profiling shows a measurable benefit for realistic profile templates.

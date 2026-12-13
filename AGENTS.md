@@ -4,3 +4,7 @@
 # Agent Instructions
 
 Read and follow [agent-instructions.md](agent-instructions.md).
+
+## Scheduled runs
+
+Follow [the nightly triage runbook](spec/nightly.md) when asked to run scheduled PR triage.

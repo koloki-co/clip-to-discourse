@@ -42,3 +42,5 @@ Playwright tests require a one-time local `npx playwright install chromium`. The
 ## Approval Required
 
 Ask before publishing releases, uploading to the Chrome Web Store, changing secrets, deleting branches, force-pushing, or taking other externally visible actions.
+
+Scheduled triage has standing approval only for the actions listed in the reviewed [nightly runbook](spec/nightly.md) on the remote default branch. Other runs still need approval for those actions unless the user has already requested them.

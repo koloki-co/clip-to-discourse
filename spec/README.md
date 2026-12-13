@@ -13,3 +13,5 @@ This directory contains durable product decisions and planned work for Clip to D
 4. [Developer Documentation](../docs/README.md) - implementation architecture, extension guidance, and troubleshooting.
 
 The roadmap owns the actionable product and engineering backlog. Completed work belongs in the changelog or Git history rather than remaining as a second checklist.
+
+[Nightly triage](nightly.md) defines how the scheduled agent reviews PRs and picks roadmap work.

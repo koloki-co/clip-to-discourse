@@ -12,7 +12,8 @@ import { startFixtureSite, startMockDiscourse } from "./mock-discourse.js";
 
 const execFileAsync = promisify(execFile);
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const archivePath = path.join(repoRoot, "clip-to-discourse-extension.zip");
+const archivePath = path.join(repoRoot, process.env.CLIP_TEST_EDGE === "1"
+  ? "clip-to-discourse-edge.zip" : "clip-to-discourse-extension.zip");
 
 async function createTestExtension() {
   const extensionDir = await mkdtemp(path.join(tmpdir(), "clip-to-discourse-extension-"));
@@ -22,7 +23,7 @@ async function createTestExtension() {
     try {
       await readFile(archivePath);
     } catch {
-      const { stdout, stderr } = await execFileAsync("npm", ["run", "package"], { cwd: repoRoot });
+      const { stdout, stderr } = await execFileAsync("npm", ["run", process.env.CLIP_TEST_EDGE === "1" ? "package:edge" : "package"], { cwd: repoRoot });
       if (stderr) {
         process.stderr.write(stderr);
       }

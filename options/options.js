@@ -352,8 +352,8 @@ function getOriginPattern(baseUrl) {
 // Ensure the extension has permission to call the Discourse instance.
 async function ensureHostPermission(baseUrl) {
   const originPattern = getOriginPattern(baseUrl);
-  const alreadyGranted = await chrome.permissions.contains({ origins: [originPattern] });
-  if (alreadyGranted) return true;
+  // Already-granted hosts resolve silently. An intervening async contains()
+  // call loses the user gesture required by Firefox.
   const granted = await chrome.permissions.request({ origins: [originPattern] });
   if (!granted) {
     throw new Error(`Browser access to ${new URL(baseUrl).origin} was not granted. Allow access when your browser asks so Clip To Discourse can connect directly to it.`);

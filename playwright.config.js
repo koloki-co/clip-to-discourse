@@ -5,7 +5,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: "**/*.e2e.js",
+  testMatch: process.env.CLIP_SCREENSHOTS === "1" ? "**/*.screenshots.js" : "**/*.e2e.js",
   forbidOnly: Boolean(process.env.CI),
   outputDir: "test-results/playwright",
   fullyParallel: false,

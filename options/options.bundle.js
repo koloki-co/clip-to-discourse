@@ -350,8 +350,6 @@ function getOriginPattern(baseUrl) {
 }
 async function ensureHostPermission(baseUrl) {
   const originPattern = getOriginPattern(baseUrl);
-  const alreadyGranted = await chrome.permissions.contains({ origins: [originPattern] });
-  if (alreadyGranted) return true;
   const granted = await chrome.permissions.request({ origins: [originPattern] });
   if (!granted) {
     throw new Error(`Browser access to ${new URL(baseUrl).origin} was not granted. Allow access when your browser asks so Clip To Discourse can connect directly to it.`);

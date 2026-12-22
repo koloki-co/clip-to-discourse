@@ -4,17 +4,17 @@
   "version": "0.21.3",
   "description": "Save links, articles and selected text to Discourse as topics or replies, or copy Markdown without an account.",
   "icons": {
-    "16": "assets/images/clip-to-discourse-logo-128.png",
-    "32": "assets/images/clip-to-discourse-logo-128.png",
-    "48": "assets/images/clip-to-discourse-logo-128.png",
+    "16": "assets/images/clip-to-discourse-logo-16.png",
+    "32": "assets/images/clip-to-discourse-logo-32.png",
+    "48": "assets/images/clip-to-discourse-logo-48.png",
     "128": "assets/images/clip-to-discourse-logo-128.png"
   },
   "action": {
     "default_title": "Clip to Discourse",
     "default_popup": "popup/popup.html",
     "default_icon": {
-      "16": "assets/images/clip-to-discourse-logo-128.png",
-      "32": "assets/images/clip-to-discourse-logo-128.png"
+      "16": "assets/images/clip-to-discourse-logo-16.png",
+      "32": "assets/images/clip-to-discourse-logo-32.png"
     }
   },
   "background": {

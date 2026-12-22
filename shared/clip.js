@@ -13,6 +13,7 @@ import { buildPayload, parseTags } from "./payload.js";
 import { positiveId } from "./destination.js";
 import { createPost } from "./discourse.js";
 import { isProfileConnected } from "./settings.js";
+import { rememberClip } from "./recent.js";
 
 /**
  * Read a tab's title and URL via an injected script, for the `title_url`
@@ -103,7 +104,7 @@ export async function clipTabWithProfileDefaults(tab, profile) {
     raw
   });
 
-  return createPost({
+  const post = await createPost({
     baseUrl: profile.baseUrl,
     authMethod: profile.authMethod,
     apiUsername: profile.apiUsername,
@@ -112,4 +113,7 @@ export async function clipTabWithProfileDefaults(tab, profile) {
     userApiClientId: profile.userApiClientId,
     payload
   });
+  // A storage error must never turn a successful post into a failed clip.
+  await rememberClip(profile, url, post.topic_id ?? topicId).catch(() => {});
+  return post;
 }

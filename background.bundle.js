@@ -1,4 +1,7 @@
 import {
+  rememberClip
+} from "./chunks/chunk-2XXJYYVB.js";
+import {
   CLIP_STYLES,
   DESTINATIONS,
   applyTitleTemplate,
@@ -12,7 +15,7 @@ import {
   parseTags,
   positiveId,
   updateActionIconForProfile
-} from "./chunks/chunk-EZETSULK.js";
+} from "./chunks/chunk-Q4SEXHAJ.js";
 import "./chunks/chunk-YLVDSGH3.js";
 
 // shared/clip.js
@@ -74,7 +77,7 @@ async function clipTabWithProfileDefaults(tab, profile) {
     tags: parseTags(profile.defaultTags),
     raw
   });
-  return createPost({
+  const post = await createPost({
     baseUrl: profile.baseUrl,
     authMethod: profile.authMethod,
     apiUsername: profile.apiUsername,
@@ -83,6 +86,9 @@ async function clipTabWithProfileDefaults(tab, profile) {
     userApiClientId: profile.userApiClientId,
     payload
   });
+  await rememberClip(profile, url, post.topic_id ?? topicId).catch(() => {
+  });
+  return post;
 }
 
 // background.js

@@ -181,11 +181,36 @@ summary {
   margin-top: 8px;
 }
 
-.field label {
+.field label:not(.radio) {
   display: block;
   font-size: 12px;
   margin-bottom: 4px;
   color: var(--muted);
+}
+
+#post-style {
+  grid-column: 1 / -1;
+}
+
+#featured-field {
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+#recent {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--warning);
+}
+
+#clear-recent {
+  border: none;
+  padding: 4px 0;
+  background: transparent;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: 24px;
 }
 
 .field input,

@@ -35,6 +35,17 @@ async function extractContent(page, style) {
 
 export async function prepareDraft(page, profile, style) {
   const title = normalizeTitle(page.title) || fallbackTitle();
+  if (style === "discourse_post") {
+    if (!page.post) throw new Error("Select text within one Discourse post first.");
+    const { htmlToMarkdown } = await import("../shared/extract.js");
+    const { author, date, url, html } = page.post;
+    const attribution = [author, date].filter(Boolean).join(", ");
+    const quote = htmlToMarkdown(html).trim().replace(/^/gm, "> ");
+    return {
+      title: applyTitleTemplate(profile.titleTemplate, title),
+      raw: `### ${title}\n${url}\n\n${attribution ? `${attribution}:\n\n` : ""}${quote}`
+    };
+  }
   const content = await extractContent(page, style);
   return {
     title: applyTitleTemplate(profile.titleTemplate, title),

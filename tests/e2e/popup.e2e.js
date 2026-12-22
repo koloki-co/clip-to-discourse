@@ -110,6 +110,43 @@ test("posts only the selected text and source metadata using the default templat
     `### Playwright Fixture Article\n${fixtureSite.url}\n\nImportant **selected text** for clipping.\n\n${fixtureSite.url}`
   );
   expect(postRequest.body.title).toBe("Clip: Playwright Fixture Article");
+  expect(postRequest.body.featured_link).toBeUndefined();
+});
+
+test("offers a whole post and featured link only with a matching source and category", async ({
+  extension, fixtureSite, page, mockDiscourse
+}) => {
+  const profile = connectedAdminProfile({ baseUrl: mockDiscourse.baseUrl });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, allowHttp: true });
+  const source = new URL("/community/t/a-topic/123/7", fixtureSite.url);
+  await page.goto(source.href);
+  await page.setContent(`<title>Research notes</title><article data-post-id="421">
+    <div class="names"><span class="username">Alice</span></div>
+    <div class="post-date"><time datetime="2026-11-04T18:22Z"></time></div>
+    <div class="cooked"><p id="selection-source">A quote</p><p><b>More</b> context.</p></div>
+    <button>Like</button></article>`);
+  await selectFixtureText(page);
+  const popup = await extension.triggerAction(page);
+  await popup.getByLabel("Whole Discourse post").check();
+  const category = popup.getByLabel("Category", { exact: true });
+  await category.focus();
+  const featured = popup.getByLabel("Feature the source link");
+  await expect(featured).toBeHidden();
+  await category.selectOption("2");
+  await featured.check();
+  await popup.getByRole("button", { name: "Clip", exact: true }).click();
+  await expect(popup.locator("#status")).toContainText("Clipped successfully");
+  const post = mockDiscourse.requests.find(({ path }) => path === "/posts.json").body;
+  expect(post.featured_link).toBe(`${source.origin}/community/p/421`);
+  expect(post.raw).toContain("Alice, 2026-11-04");
+  expect(post.raw).toContain("> **More** context.");
+  expect(post.raw).not.toContain("Like");
+  await expect(popup.locator("#duplicate")).toContainText("Already clipped");
+  await popup.getByLabel("Append to existing topic").check();
+  await expect(popup.locator("#recent-topics option")).toHaveAttribute("value", "9001");
+  await popup.getByRole("button", { name: "Clear recent clips" }).click();
+  await expect(popup.locator("#recent-topics option")).toHaveCount(0);
+  await expect(popup.locator("#duplicate")).toBeHidden();
 });
 
 test("offers tag completions for the last comma-separated tag", async ({ extension, fixtureSite, mockDiscourse, page }) => {
@@ -175,7 +212,7 @@ test("posts every clip style to the configured Discourse endpoint", async ({
 
   for (const [index, style] of styles.entries()) {
     await popup.getByRole("radio", { name: style.name, exact: true }).check();
-    await popup.getByRole("button", { name: "Clip" }).click();
+    await popup.getByRole("button", { name: "Clip", exact: true }).click();
     await expect.poll(() => mockDiscourse.requests.filter((request) => request.path === "/posts.json").length)
       .toBe(index + 1);
     await expect(popup.getByRole("status").last()).toContainText("Clipped successfully");

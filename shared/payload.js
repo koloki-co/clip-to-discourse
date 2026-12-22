@@ -82,10 +82,11 @@ export function parseTags(value) {
  * @param {string|number} [options.topicId] - Target topic id, used only for `APPEND_TOPIC`.
  * @param {string} options.raw - Post body markdown.
  * @param {string[]} [options.tags] - Discourse tag slugs, used only for `NEW_TOPIC`; omitted from the payload when empty.
+ * @param {string} [options.featuredLink] - Source URL for a new topic in a supported category.
  * @returns {object} A payload shaped for Discourse's `/posts.json` endpoint.
  * @throws {Error} If `destination` is not a recognized {@link DESTINATIONS} value.
  */
-export function buildPayload({ destination, title, categoryId, topicId, raw, tags }) {
+export function buildPayload({ destination, title, categoryId, topicId, raw, tags, featuredLink }) {
   const trimmedRaw = truncateRaw(raw);
   const trimmedTitle = truncateTitle(title);
 
@@ -99,6 +100,13 @@ export function buildPayload({ destination, title, categoryId, topicId, raw, tag
     }
     if (Array.isArray(tags) && tags.length > 0) {
       payload.tags = tags;
+    }
+    if (featuredLink) {
+      const url = new URL(featuredLink);
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+        throw new Error("Use a public HTTP or HTTPS URL as a featured link.");
+      }
+      payload.featured_link = url.href;
     }
     return payload;
   }

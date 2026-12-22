@@ -40,22 +40,26 @@
         <section class="section" aria-labelledby="style-heading">
           <h2 id="style-heading">Clip style</h2>
           <div class="styles">
-          <label class="radio">
-            <input type="radio" name="clipStyle" value="title_url" checked />
-            Title + URL
-          </label>
-          <label class="radio">
-            <input type="radio" name="clipStyle" value="excerpt" />
-            Title + URL + excerpt
-          </label>
-          <label class="radio">
-            <input type="radio" name="clipStyle" value="full_text" />
-            Full page text
-          </label>
-          <label class="radio">
-            <input type="radio" name="clipStyle" value="text_selection" />
-            Text selection
-          </label>
+            <label class="radio">
+              <input type="radio" name="clipStyle" value="title_url" checked />
+              Title + URL
+            </label>
+            <label class="radio">
+              <input type="radio" name="clipStyle" value="excerpt" />
+              Title + URL + excerpt
+            </label>
+            <label class="radio">
+              <input type="radio" name="clipStyle" value="full_text" />
+              Full page text
+            </label>
+            <label class="radio">
+              <input type="radio" name="clipStyle" value="text_selection" />
+              Text selection
+            </label>
+            <label class="radio hidden" id="post-style">
+              <input type="radio" name="clipStyle" value="discourse_post" />
+              Whole Discourse post
+            </label>
           </div>
         </section>
 
@@ -94,10 +98,15 @@
               <option value="">Select a category</option>
             </select>
             <span id="category-status" class="field-status" role="status"></span>
+            <label id="featured-field" class="radio hidden">
+              <input type="checkbox" id="featured" />
+              Feature the source link beside the topic title
+            </label>
           </div>
           <div id="topic-field" class="field hidden">
             <label for="topicId">Topic link or ID</label>
-            <input id="topicId" name="topicId" type="text" placeholder="Paste a topic link or enter 345" aria-describedby="topic-status" />
+            <input id="topicId" name="topicId" type="text" placeholder="Paste a topic link or enter 345" aria-describedby="topic-status" list="recent-topics" autocomplete="off" />
+            <datalist id="recent-topics"></datalist>
             <span id="topic-status" class="field-status" role="status"></span>
           </div>
           <div id="tags-field" class="field">
@@ -108,6 +117,10 @@
           </div>
         </section>
 
+        <div id="recent" class="hidden">
+          <span id="duplicate" aria-live="polite"></span>
+          <button type="button" id="clear-recent">Clear recent clips</button>
+        </div>
         <div class="actions">
           <button id="copy" type="button">Copy Markdown</button>
           <button class="primary" type="submit">Clip</button>

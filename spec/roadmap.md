@@ -19,12 +19,6 @@ Work in this order. Prepare public changes locally and get Marcus's approval bef
 - [ ] **R83 - Relaunch**. Correct GitHub topics and description, link the install page from Koloki and the notebook article, and share a short demonstration on the existing [Meta topic](https://meta.discourse.org/t/392335), the blog and Koloki channels.
 - [~] **R84 - Verify Chromium distribution**. Marcus confirms Brave works in daily use. Test Edge, Vivaldi and Opera with fresh profiles. Document verified install routes, prepare Edge Add-ons submission and assess the Opera catalogue. Follow with Firefox (R37-R43). Revisit Safari if demand justifies a separate app distribution.
 
-### After the first clip
-
-- [ ] **R85 - Offer a featured link** on new topics where the category permits it, as [requested on Meta](https://meta.discourse.org/t/392335/3).
-- [ ] **R86 - Offer recent reply destinations** scoped to the chosen account, with a way to clear them.
-- [ ] **R87 - Warn about duplicate clips** on the same forum without sending browsing history to a search service or preventing deliberate repeats.
-- [ ] **R88 - Clip an individual Discourse post** with its author, date, permalink and formatted text.
 - [ ] **R89 - Publish the user guide** on GitHub Pages with HTTPS and verify links from the store and repository.
 
 ## Active development

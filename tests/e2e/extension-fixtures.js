@@ -59,6 +59,7 @@ export const test = base.extend({
       extensionDir = await createTestExtension();
       context = await chromium.launchPersistentContext(userDataDir, {
         channel: "chromium",
+        executablePath: process.env.CLIP_TEST_BROWSER || undefined,
         headless: true,
         args: [
           `--disable-extensions-except=${extensionDir}`,

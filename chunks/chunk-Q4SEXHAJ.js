@@ -62,7 +62,7 @@ function parseTags(value) {
   });
   return tags;
 }
-function buildPayload({ destination, title, categoryId, topicId, raw, tags }) {
+function buildPayload({ destination, title, categoryId, topicId, raw, tags, featuredLink }) {
   const trimmedRaw = truncateRaw(raw);
   const trimmedTitle = truncateTitle(title);
   if (destination === DESTINATIONS.NEW_TOPIC) {
@@ -75,6 +75,13 @@ function buildPayload({ destination, title, categoryId, topicId, raw, tags }) {
     }
     if (Array.isArray(tags) && tags.length > 0) {
       payload.tags = tags;
+    }
+    if (featuredLink) {
+      const url = new URL(featuredLink);
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+        throw new Error("Use a public HTTP or HTTPS URL as a featured link.");
+      }
+      payload.featured_link = url.href;
     }
     return payload;
   }
@@ -712,8 +719,10 @@ async function listCategories({
     throw new Error("Discourse returned an unexpected category response. The site may need to be updated.");
   }
   const namesById = new Map(categories.map((category) => [category.id, category.name]));
+  const featured = new Set(Array.isArray(data.topic_featured_link_allowed_category_ids) ? data.topic_featured_link_allowed_category_ids : []);
   return categories.filter((category) => Number.isInteger(category.id) && category.name).map((category) => ({
     id: category.id,
+    ...featured.has(category.id) ? { allowsFeaturedLink: true } : {},
     name: category.parent_category_id && namesById.has(category.parent_category_id) ? `${namesById.get(category.parent_category_id)} / ${category.name}` : category.name
   })).sort((left, right) => left.name.localeCompare(right.name));
 }

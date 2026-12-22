@@ -79,6 +79,10 @@ The popup must dynamically show/hide:
 
 The optional preview shows editable Markdown and, for a new topic, an editable title. A note goes above the clip, separated by a blank line. Each style keeps its edits for the life of the popup; changing profiles clears all edits. Posting honours the length limit. Copy Markdown writes the full body, including the note, to the clipboard without creating a post. The clipboard belongs to the operating system and may be synced by its settings.
 
+Selecting text within a single Discourse post offers a separate **Whole Discourse post** option. It captures the formatted body and a short post permalink, plus author and date where available. A featured link is opt-in for new topics after the site reports support in the chosen category. Replies omit it.
+
+After successful posts, `chrome.storage.session` keeps the last five destination topic IDs and fingerprints of the last 50 exact source URLs per profile and connection. The popup warns about repeats and lets the user clear this history. Restarting the browser clears it too. Copying does not add entries.
+
 ### 4.1.4 Visual Style (MVP)
 
 - Use the Lato font across popup and settings UI.

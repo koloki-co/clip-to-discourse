@@ -73,6 +73,7 @@ export async function startMockDiscourse() {
     }
     if (request.method === "GET" && url.pathname === "/site.json") {
       response.end(JSON.stringify({
+        topic_featured_link_allowed_category_ids: [2],
         categories: [
           { id: 1, name: "Community" },
           { id: 2, name: "Support", parent_category_id: 1 },

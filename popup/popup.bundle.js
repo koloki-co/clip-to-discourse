@@ -1,6 +1,11 @@
 import {
   attachTagAutocomplete
-} from "../chunks/chunk-SBK4XFZH.js";
+} from "../chunks/chunk-LLBMLNZT.js";
+import {
+  clearRecent,
+  recentClips,
+  rememberClip
+} from "../chunks/chunk-2XXJYYVB.js";
 import {
   CLIP_STYLES,
   DESTINATIONS,
@@ -22,7 +27,7 @@ import {
   setActiveProfile,
   topicIdFromInput,
   updateActionIconForProfile
-} from "../chunks/chunk-EZETSULK.js";
+} from "../chunks/chunk-Q4SEXHAJ.js";
 import "../chunks/chunk-YLVDSGH3.js";
 
 // popup/draft.js
@@ -55,6 +60,22 @@ async function extractContent(page, style) {
 }
 async function prepareDraft(page, profile, style) {
   const title = normalizeTitle(page.title) || fallbackTitle();
+  if (style === "discourse_post") {
+    if (!page.post) throw new Error("Select text within one Discourse post first.");
+    const { htmlToMarkdown } = await import("../chunks/extract-RUPZHXGZ.js");
+    const { author, date, url, html } = page.post;
+    const attribution = [author, date].filter(Boolean).join(", ");
+    const quote = htmlToMarkdown(html).trim().replace(/^/gm, "> ");
+    return {
+      title: applyTitleTemplate(profile.titleTemplate, title),
+      raw: `### ${title}
+${url}
+
+${attribution ? `${attribution}:
+
+` : ""}${quote}`
+    };
+  }
   const content = await extractContent(page, style);
   return {
     title: applyTitleTemplate(profile.titleTemplate, title),
@@ -101,6 +122,10 @@ var noteInput = document.getElementById("note");
 var markdownInput = document.getElementById("markdown");
 var lengthStatus = document.getElementById("length");
 var copyButton = document.getElementById("copy");
+var featured = document.getElementById("featured");
+var recent = document.getElementById("recent");
+var recentTopics = document.getElementById("recent-topics");
+var duplicate = document.getElementById("duplicate");
 var currentProfile = null;
 var profiles = [];
 var activeProfileId = "";
@@ -172,6 +197,7 @@ function setCategoryOptions(categories, selectedId = "") {
     const option = document.createElement("option");
     option.value = String(category.id);
     option.textContent = category.name;
+    if (category.allowsFeaturedLink) option.dataset.featured = "true";
     categoryInput.appendChild(option);
   });
   if (selectedId && !categories.some((category) => String(category.id) === String(selectedId))) {
@@ -181,6 +207,29 @@ function setCategoryOptions(categories, selectedId = "") {
     categoryInput.appendChild(option);
   }
   categoryInput.value = selectedId;
+  updateFeatured();
+}
+function updateFeatured() {
+  const allowed = categoryInput.selectedOptions[0]?.dataset.featured === "true";
+  document.getElementById("featured-field").classList.toggle("hidden", !allowed);
+  if (!allowed) featured.checked = false;
+}
+async function refreshRecent() {
+  const profile = currentProfile;
+  recent.classList.add("hidden");
+  recentTopics.replaceChildren();
+  duplicate.textContent = "";
+  if (!cachedPageInfo || !isProfileConnected(profile) || !chrome.storage.session) return;
+  const history = await recentClips(profile, cachedPageInfo.url).catch(() => null);
+  if (profile !== currentProfile || !history) return;
+  for (const id of history.topics) {
+    const option = document.createElement("option");
+    option.value = String(id);
+    option.label = `Recent topic #${id}`;
+    recentTopics.append(option);
+  }
+  if (history.duplicate) duplicate.textContent = "Already clipped to this profile in this browser session. ";
+  recent.classList.toggle("hidden", !history.duplicate && !history.topics.length);
 }
 async function loadCategories() {
   if (!isProfileConnected(currentProfile) || categoriesLoadedForProfileId === currentProfile.id) {
@@ -191,18 +240,20 @@ async function loadCategories() {
     return;
   }
   const requestProfile = currentProfile;
+  categoriesLoadedForProfileId = requestProfile.id;
   categoryInput.disabled = true;
   categoryStatus.textContent = "Loading categories...";
   try {
     const selectedId = categoryInput.value || requestProfile.defaultCategoryId || "";
     const categories = await listCategories(requestProfile);
-    if (currentProfile?.id === requestProfile.id) {
+    if (currentProfile === requestProfile) {
       setCategoryOptions(categories, selectedId);
       categoriesLoadedForProfileId = requestProfile.id;
       categoryStatus.textContent = categories.length ? `${categories.length} available categories loaded.` : "No categories are available to this account.";
     }
   } catch (error) {
-    if (currentProfile?.id === requestProfile.id) {
+    if (currentProfile === requestProfile) {
+      categoriesLoadedForProfileId = "";
       categoryStatus.textContent = error.message || "Categories could not be loaded.";
     }
   } finally {
@@ -210,6 +261,7 @@ async function loadCategories() {
   }
 }
 function toggleDestinationFields(destination) {
+  featured.checked = false;
   document.getElementById("title-field").classList.toggle(
     "hidden",
     !isProfileConnected(currentProfile) || destination !== DESTINATIONS.NEW_TOPIC
@@ -249,13 +301,31 @@ async function fetchActiveTabInfo() {
       const selection = window.getSelection ? window.getSelection() : null;
       let selectionText = "";
       let selectionHtml = "";
+      let post = null;
       if (selection && selection.rangeCount > 0) {
         selectionText = selection.toString();
         const container = document.createElement("div");
-        container.appendChild(selection.getRangeAt(0).cloneContents());
+        const range = selection.getRangeAt(0);
+        container.appendChild(range.cloneContents());
         selectionHtml = container.innerHTML;
+        const node = range.commonAncestorContainer;
+        const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+        const article2 = element?.closest("article[data-post-id]");
+        const cooked = article2?.querySelector(".cooked");
+        const topicPath = location.pathname.indexOf("/t/");
+        if (selectionText.trim() && cooked?.contains(node) && topicPath >= 0 && /^\d+$/.test(article2.dataset.postId)) {
+          const date = article2.querySelector(".post-date [data-time], .post-date time");
+          const timestamp = date?.dataset.time ? Number(date.dataset.time) : Date.parse(date?.dateTime);
+          const author = article2.querySelector(".names .username, .names .first")?.textContent.trim();
+          post = {
+            author: author?.replace(/[^\p{L}\p{N}_.-]/gu, ""),
+            date: Number.isFinite(new Date(timestamp).getTime()) ? new Date(timestamp).toISOString().slice(0, 10) : "",
+            url: `${location.origin}${location.pathname.slice(0, topicPath)}/p/${article2.dataset.postId}`,
+            html: cooked.innerHTML
+          };
+        }
       }
-      return { title, url, fullText, pageText, fullHtml, pageHtml, selectionText, selectionHtml };
+      return { title, url, fullText, pageText, fullHtml, pageHtml, selectionText, selectionHtml, post };
     }
   });
   if (!injectionResult?.result) {
@@ -365,13 +435,16 @@ async function finishClip(copyOnly) {
     if (isNew && !categoryInput.value) throw new Error("Choose a category for the new topic.");
     const categoryId = isNew ? positiveId(categoryInput.value, "Category ID") : void 0;
     const topicId = destination === DESTINATIONS.APPEND_TOPIC ? topicIdFromInput(topicInput.value, currentProfile.baseUrl) : void 0;
+    const sourceUrl = getSelectedValue("clipStyle") === "discourse_post" ? cachedPageInfo.post.url : cachedPageInfo.url;
+    const featureSource = isNew && featured.checked && categoryInput.selectedOptions[0]?.dataset.featured;
     const payload = buildPayload({
       destination,
       title: draft.title.trim(),
       categoryId,
       topicId,
       raw,
-      tags: isNew ? parseTags(tagsInput.value) : []
+      tags: isNew ? parseTags(tagsInput.value) : [],
+      featuredLink: featureSource ? sourceUrl : void 0
     });
     const response = await createPost({
       baseUrl: currentProfile.baseUrl,
@@ -383,6 +456,11 @@ async function finishClip(copyOnly) {
       payload
     });
     const topicIdResult = response?.topic_id || topicId;
+    if (chrome.storage.session) {
+      await rememberClip(currentProfile, cachedPageInfo.url, topicIdResult).catch(() => {
+      });
+      await refreshRecent();
+    }
     const slug = response?.topic_slug;
     if (topicIdResult && slug) {
       setStatus("Clipped successfully. ");
@@ -411,6 +489,7 @@ async function handleProfileChange() {
   try {
     await setActiveProfile(selectedId);
     await loadSettings();
+    await refreshRecent();
     await refreshActionIcon();
     setStatus("");
   } catch {
@@ -452,6 +531,8 @@ async function init() {
   await refreshActionIcon();
   try {
     const pageInfo = await getActiveTabInfo();
+    document.getElementById("post-style").classList.toggle("hidden", !pageInfo.post);
+    await refreshRecent();
     if (pageInfo.selectionText && pageInfo.selectionText.trim().length > 0) {
       const selectionIndicator = document.getElementById("selection-indicator");
       const selectionInfo = document.getElementById("selection-info");
@@ -488,6 +569,16 @@ async function init() {
     updateLength();
   });
   topicInput.addEventListener("input", updateTopicTitle);
+  categoryInput.addEventListener("change", updateFeatured);
+  document.getElementById("clear-recent").addEventListener("click", async () => {
+    try {
+      await clearRecent(currentProfile);
+      await refreshRecent();
+      setStatus("Recent topics and duplicate reminders cleared for this profile.");
+    } catch {
+      setStatus("Could not clear recent clips. Restart the browser to clear the session.", true);
+    }
+  });
   profileSelect.addEventListener("change", handleProfileChange);
   categoryInput.addEventListener("focus", loadCategories);
   categoryInput.addEventListener("pointerdown", loadCategories);

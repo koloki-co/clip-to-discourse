@@ -235,10 +235,13 @@ export async function listCategories({
   }
 
   const namesById = new Map(categories.map((category) => [category.id, category.name]));
+  const featured = new Set(Array.isArray(data.topic_featured_link_allowed_category_ids)
+    ? data.topic_featured_link_allowed_category_ids : []);
   return categories
     .filter((category) => Number.isInteger(category.id) && category.name)
     .map((category) => ({
       id: category.id,
+      ...(featured.has(category.id) ? { allowsFeaturedLink: true } : {}),
       name: category.parent_category_id && namesById.has(category.parent_category_id)
         ? `${namesById.get(category.parent_category_id)} / ${category.name}`
         : category.name

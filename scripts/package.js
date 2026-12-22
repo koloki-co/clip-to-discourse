@@ -15,7 +15,7 @@ if (!["extension", "firefox", "edge"].includes(target)) throw new Error("Unknown
 const filename = `clip-to-discourse-${target}.zip`;
 const archivePath = path.join(rootDir, filename);
 
-const chunkFiles = JSON.parse(await readFile(path.join(rootDir, ".cache/clip-chunks.json"), "utf8"));
+const chunkFiles = JSON.parse(await readFile(path.join(rootDir, "node_modules/.cache/clip-chunks.json"), "utf8"));
 if (!chunkFiles.length || !chunkFiles.every((file) => /^chunks\/[\w-]+\.js$/.test(file))) {
   throw new Error("Invalid bundle outputs. Run npm run bundle before packaging.");
 }
@@ -48,6 +48,8 @@ async function packageFirefox() {
   const manifest = JSON.parse(await readFile(pathToManifest, "utf8"));
   delete manifest.minimum_chrome_version;
   manifest.background = { scripts: [manifest.background.service_worker], type: "module" };
+  // Firefox reserves Ctrl+Shift+K for its Web Console on Linux and Windows.
+  manifest.commands._execute_action.suggested_key.default = "Alt+Shift+K";
   manifest.browser_specific_settings = {
     gecko: {
       id: "clip-to-discourse@koloki.co",

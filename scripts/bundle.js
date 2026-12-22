@@ -32,6 +32,7 @@ if (watchMode) {
   const { build } = await import("esbuild");
   const { metafile } = await build({ ...buildOptions, metafile: true });
   const chunks = Object.keys(metafile.outputs).filter((file) => file.startsWith("chunks/"));
-  await mkdir(".cache", { recursive: true });
-  await writeFile(".cache/clip-chunks.json", JSON.stringify(chunks));
+  // Zensical's clean build removes the repository's top-level .cache.
+  await mkdir("node_modules/.cache", { recursive: true });
+  await writeFile("node_modules/.cache/clip-chunks.json", JSON.stringify(chunks));
 }

@@ -1,0 +1,13 @@
+/* SPDX-FileCopyrightText: 2026 Marcus Baw / Koloki Ltd */
+/* SPDX-License-Identifier: GPL-3.0-only */
+
+body:not([data-md-color-scheme="slate"]) {
+  --md-primary-fg-color: #425d74;
+  --md-typeset-a-color: #385b77;
+  --md-accent-fg-color: #26526e;
+}
+
+.md-typeset img {
+  height: auto;
+  border: 1px solid #57718855;
+}

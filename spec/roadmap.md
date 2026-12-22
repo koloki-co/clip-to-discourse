@@ -13,13 +13,11 @@ Legend: [ ] not started, [~] in progress. Every item has a stable `Rxx` code; do
 
 Work in this order. Prepare public changes locally and get Marcus's approval before publishing, submitting to a store, changing repository settings or posting announcements.
 
-- [ ] **R75 - Refresh the Chrome Web Store listing**. Show a real selection, the resulting Markdown and User API setup. Generate distinct store-sized screenshots and check the published description, privacy URL and support links.
-- [ ] **R81 - Write the first-clip guide**. Lead the README with installation and a worked example. Cover keyboard shortcuts, tags, account requirements, troubleshooting, reading lists, research and shared excerpts. Prepare a user guide for `clip.koloki.co`.
-- [ ] **R82 - Prepare and verify a release**. Include profile tag defaults, suggestions and lazy extraction. Check R06, run a clean profile test, review release notes and verify the version available after publication.
-- [ ] **R83 - Relaunch**. Correct GitHub topics and description, link the install page from Koloki and the notebook article, and share a short demonstration on the existing [Meta topic](https://meta.discourse.org/t/392335), the blog and Koloki channels.
-- [~] **R84 - Verify Chromium distribution**. Marcus confirms Brave works in daily use. Test Edge, Vivaldi and Opera with fresh profiles. Document verified install routes, prepare Edge Add-ons submission and assess the Opera catalogue. Follow with Firefox (R37-R43). Revisit Safari if demand justifies a separate app distribution.
-
-- [ ] **R89 - Publish the user guide** on GitHub Pages with HTTPS and verify links from the store and repository.
+- [~] **R75 - Refresh the Chrome Web Store listing**. [Copy and three 1280 × 800 screenshots](../chrome-web-store-listing.md) are ready. Regenerate with the final version and icon. Replace the old privacy link, submit with approval and check the published listing.
+- [~] **R82 - Prepare and verify a release**. Fresh-profile checks and the minor release dry run passed. Complete R06, check the native toolbar and User API flow, approve the release, then verify the installed version after publication.
+- [~] **R83 - Relaunch**. Review drafts and proposed website changes. Update GitHub topics and description, link the install page from Koloki and the notebook article, then show a worked clip on the existing [Meta topic](https://meta.discourse.org/t/392335), the blog and Koloki channels.
+- [~] **R84 - Verify Chromium distribution**. Fresh-profile tests pass in Brave, Edge and Opera. A separate Vivaldi smoke test posted a link. Check native installation and complete Vivaldi QA. Review the [Edge submission and Opera decision](../docs/development/distribution.md) before publication. Revisit Safari if demand justifies a separate app distribution.
+- [~] **R89 - Publish the user guide**. The [guide](../docs/README.md) builds locally. [Enable Pages and configure the domain](../CONTRIBUTING.md#user-guide) after approval. Verify HTTPS, the sitemap and links from the store and repository.
 
 ## Active development
 
@@ -27,7 +25,7 @@ Work in this order. Prepare public changes locally and get Marcus's approval bef
 
 Gate items that must close before bumping to `1.0.0`.
 
-- [ ] **R06 - Verify the Chrome Web Store Privacy practices form** against the released manifest and actual data handling. Check local credential storage, HTTP opt-in, clipboard use and [Google's current requirements](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq). Review the [permission justifications](../privacy-permission-justification.md), then confirm or update the saved form in the Developer Dashboard.
+- [~] **R06 - Verify the Chrome Web Store Privacy practices form**. Compare the saved Dashboard answers with the [disclosure checklist](../privacy-permission-justification.md), [policy](../docs/privacy.md), release manifest and [Google's requirements](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq). Confirm or update them before submission.
 
 ### Security And Privacy
 
@@ -45,13 +43,7 @@ Gate items that must close before bumping to `1.0.0`.
 ### Platform Expansion
 
 #### Firefox Support
-- [ ] **R37 - Verify Firefox Manifest V3 API compatibility** for `scripting.executeScript`, `action.openPopup`, `storage.sync`, and the `identity` redirect flow for older Discourse sites. Test optional host access separately in R40.
-- [ ] **R38 - Add Firefox-specific manifest settings** for the [background event page](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/background#cross-browser_manifest_v3_background_scripts), extension ID, minimum Firefox version and [required data collection declaration](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/browser_specific_settings#data_collection_permissions).
-- [ ] **R39 - Decide whether to retain `chrome.*` or adopt `browser.*` with a polyfill**
-- [ ] **R40 - Verify the optional host permissions flow on Firefox**
-- [ ] **R41 - Add a Firefox build target using `web-ext build`**
-- [ ] **R42 - Document AMO signing and upload**
-- [ ] **R43 - Run full functional QA on Firefox**
+- [~] **R43 - Run full functional QA on Firefox** before submitting to AMO. [Initial checks](../docs/development/distribution.md#firefox-desktop-preview) cover both authorisation flows, native host permission, context-menu clipping, shortcuts, clipboard writes and replies. Check account-free pasting, profiles, tags and the bundled Readability warnings. Verify the declared minimum version and data consent on a clean install.
 
 ---
 

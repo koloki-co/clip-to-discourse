@@ -10,6 +10,8 @@ export default [
       "assets/fonts/**",
       "**/*.bundle.js",
       "chunks/**",
+      "site/**",
+      ".private/**",
       "node_modules/**"
     ]
   },

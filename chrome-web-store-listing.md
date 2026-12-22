@@ -1,68 +1,46 @@
 <!-- SPDX-FileCopyrightText: 2025 Marcus Baw / Koloki Ltd -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
-# Chrome Web Store Listing Copy
+# Chrome Web Store listing
 
-Copy-paste the text below into the Chrome Web Store Developer Dashboard listing fields.
+Use this copy with the release that adds Markdown copying. The short description matches `manifest.json`.
 
-## Short Description (132 characters max)
+## Short description
 
-Clip web pages to your Discourse forum - title, URL, excerpt, full text, or selected text - directly from your browser.
+Save links, articles and selected text to Discourse as topics or replies, or copy Markdown without an account.
 
-## Detailed Description
+## Detailed description
 
-Clip To Discourse lets you create topics or replies on your Discourse forum by clipping content directly from any web page.
+Keep a reading list in a Discourse topic, collect sources for a project or share a short passage with your community.
 
-**Four clip styles:**
-- Title + URL - quick bookmark-style clips
-- Title + URL + Excerpt - include a short excerpt of the page
-- Full Page Text - convert the entire article to Markdown
-- Text Selection - clip only the text you have highlighted
+Highlight a paragraph on a web page and open Clip To Discourse. It picks up your selection and keeps formatting such as links and bold text. Add a note, edit the Markdown and copy it into your editor. You can try this without an account.
 
-**How it works:**
-1. Open the extension popup on any page (or right-click and choose "Clip to Discourse")
-2. Choose your clip style and destination (new topic or reply to existing topic)
-3. Click "Clip" - the content is sent directly to your Discourse instance
+To post directly, connect your forum in Settings. Choose User API and approve access in Discourse. Your forum must allow User API keys and your account must have permission to post. If User API is unavailable, your administrator can provide a scoped, single-user API key.
 
-**User API authorization (recommended):**
-Connect to your Discourse account without needing an administrator to create API keys. The extension uses Discourse's built-in User API key flow - you approve access in your browser and the extension stores the key locally. Works with current Discourse releases using device authorization.
+For a new topic, choose a category, edit the title and add tags. You can feature the source link beside the title in categories that support it. For a reply, paste a topic link or pick a recent topic. Check the destination, then click Clip.
 
-**Admin API Key (fallback):**
-If User API authorization is unavailable on your site, an administrator can provide a single-user API key with granular permissions instead.
+Choose a title and link, a short excerpt, readable article text or a selection. On Discourse you can also select text inside a post and clip the whole post with its permalink. Save different defaults and templates for each forum or account.
 
-**Multiple profiles:**
-Maintain separate configurations for different Discourse instances or accounts. Switch between profiles from the popup or settings page.
+Ctrl+Shift+K opens the popup. Ctrl+Shift+L posts a link immediately when your active profile has Title + URL and a default destination. Use Command instead of Ctrl on macOS.
 
-**Customizable templates:**
-Personalize how your clips appear using template placeholders for title, URL, date, excerpt, full text, and selected text.
+The extension converts content in your browser. Posting sends the clip directly to your chosen Discourse site. The extension stores credentials locally and keeps recent destinations and duplicate reminders for the browser session. Koloki receives no clips or usage analytics. Copying writes to your system clipboard.
 
-**Privacy:**
-- The developer does not collect any data from your use of this extension
-- All clipped content and credentials are sent directly from your browser to the Discourse instance you configure
-- No intermediary service is involved
-- Credentials are stored locally on this device only, not synced through your Google account
-- HTTPS is required by default; HTTP connections require an explicit advanced opt-in
+Requires Chrome 127 or later.
 
-**Requires Chrome 127 or later.**
+## Listing fields
 
-## Category
-
-Productivity
-
-## Privacy Practices
-
-Use the text in [privacy-permission-justification.md](privacy-permission-justification.md) for each permission in the data disclosure form.
+- Category: retain Tools. Language: English.
+- Support: https://github.com/koloki-co/clip-to-discourse-chromium-extension/issues
+- Privacy policy after merge: https://github.com/koloki-co/clip-to-discourse-chromium-extension/blob/main/docs/privacy.md
+- Website after the guide is live: https://clip.koloki.co/
+- [Privacy practices and permissions](privacy-permission-justification.md)
 
 ## Screenshots
 
-- `assets/images/popup-screenshot.png` - The popup clip form (380x600)
-- `assets/images/settings-screenshot.png` - The settings page with profiles and connection options (1280x800)
-- `assets/images/popup-selection-screenshot.png` - The popup with text selection detected (380x600)
+Run `npm run screenshots` after the version and icon changes. The generator uses a local sample article with a real text selection, a test forum and the packaged extension. It places the captured popup over the article because a page screenshot excludes the browser's action popup. Upload the 1280 × 800 RGB PNGs in this order:
 
-## Support URL
+1. [Post a selection with tags](docs/images/post-selection.png)
+2. [Preview, annotate and copy Markdown](docs/images/copy-markdown.png)
+3. [Connect with the Discourse User API](docs/images/connect-forum.png)
 
-https://github.com/koloki-co/clip-to-discourse-chromium-extension/issues
-
-## Privacy Policy URL
-
-https://github.com/koloki-co/clip-to-discourse-chromium-extension/blob/main/README.md#privacy
+Check the [public listing](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi) after approval. Replace the old screenshots together so the store no longer labels available features as coming soon.

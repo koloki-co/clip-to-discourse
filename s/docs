@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Marcus Baw / Koloki Ltd
+# SPDX-License-Identifier: GPL-3.0-only
+set -euo pipefail
+cd "$(dirname "$0")/.."
+for arg in "$@"; do
+  case "$arg" in
+    -a|--dev-addr|--dev-addr=*|--help) exec zensical serve "$@" ;;
+  esac
+done
+
+listening() {
+  if command -v ss >/dev/null; then
+    [[ -n $(ss -H -ltn "sport = :$1") ]]
+  elif command -v lsof >/dev/null; then
+    lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null
+  else
+    (echo >/dev/tcp/localhost/"$1") 2>/dev/null
+  fi
+}
+
+for port in {8000..8030}; do
+  if ! listening "$port"; then
+    echo "http://localhost:$port"
+    exec zensical serve -a "localhost:$port" "$@"
+  fi
+done
+echo "No free port in 8000-8030. Pass --dev-addr HOST:PORT." >&2
+exit 1

@@ -25,7 +25,7 @@ The error can also occur if the active tab changed while the popup opened. Reope
 
 ## Browser Access Or Categories Are Not Available
 
-The extension requests optional host access for the exact Discourse origin when a profile is saved, tested, or authorized. Accept Chrome's site-access prompt. If it was dismissed, save or test the profile again from Settings.
+The extension requests optional site access when you save, test or authorise a profile, or load categories in Settings. The browser permission covers the protocol and host, including all ports and paths. The extension uses the configured port and forum path for API calls. Accept the prompt for your forum. If you dismissed it, save or test the profile again from Settings.
 
 Categories load when the Default Category control receives a pointer interaction. Check that the profile has a valid base URL and credential, then reopen that control. The extension only lists categories visible to the configured account.
 

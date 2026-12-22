@@ -1,0 +1,28 @@
+<!-- SPDX-FileCopyrightText: 2026 Marcus Baw / Koloki Ltd -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
+# Clip To Discourse privacy policy
+
+Koloki Ltd develops Clip To Discourse. The extension converts web content to Markdown in your browser. Koloki runs no clipping service and receives no analytics, clips or account keys from the extension. There is no advertising or sale of user data.
+
+## What the extension reads
+
+When you invoke the extension, it reads the active page's address, title and, in the popup, page text, HTML and selection. On a Discourse page this can include a post's text, author, date and link. The popup holds a snapshot and your edits in memory until it closes. The direct shortcut reads the title and address. The extension does not monitor other page visits.
+
+**Copy Markdown** writes the body and note to your system clipboard. It does not post a clip or read your clipboard. Clipboard history, other apps and device sync may retain copies. Clear them through your operating system.
+
+## What reaches your forum
+
+You choose a Discourse address and grant browser access to its host. The extension contacts that forum to approve, check or revoke access, load categories, tags and topic titles, and optionally fetch a toolbar icon. These requests can happen without posting. Authentication uses your forum credentials, such as a User API key and client identifier or an API key and username. The extension never asks for your forum password. Sign in on the forum itself.
+
+Pressing **Clip** or using the direct posting shortcut sends your chosen content, source links, notes and destination information to the selected forum. New topics can include a title, tags and a separate featured URL. Check for private details, including tokens in URLs. The forum controls visibility, link previews, storage and deletion. Its own privacy policy applies. HTTPS is the default. Enabling HTTP can expose credentials and content in transit.
+
+## What stays in the browser
+
+- Local extension storage holds profiles, credentials, templates, clipping defaults and cached icons. These stay on this device. The extension adds no passphrase protection. Protect access to your browser profile.
+- Browser sync can carry the theme, toolbar icon preference and HTTP opt-in across devices.
+- Browser session storage keeps up to five recent destination topic IDs and fingerprints of up to 50 clipped URLs for each connection. It uses a fingerprint of the profile and credentials to separate accounts. These records support recent topic suggestions and duplicate reminders. Copying adds no record.
+
+Use **Clear recent clips** for the current connection or restart the browser to clear session records. Use **Revoke authorization** before removing a User API profile. Ask your administrator to revoke a manually issued key. Deleting a profile removes its saved settings and keys. Uninstalling clears local extension storage. Manage browser sync separately. Remove published clips on the forum itself.
+
+For privacy enquiries contact [Koloki Ltd](mailto:info@koloki.co). [Report a security concern privately](https://github.com/koloki-co/clip-to-discourse-chromium-extension/security/advisories/new).

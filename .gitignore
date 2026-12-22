@@ -147,8 +147,15 @@ vite.config.ts.timestamp-*
 .private/
 
 # Playwright output
+.playwright-mcp/
+.playwright/
+blob-report/
 playwright-report/
 test-results/
+
+# Zensical and local worktrees
+/site/
+/worktrees/
 
 # Vitest coverage output
 coverage/

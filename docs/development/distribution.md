@@ -50,6 +50,9 @@ In a fresh Firefox 162.0.1 profile on Linux, a temporary installation passed the
 3. Select text, use the context menu to open the popup, check the Markdown and post a new topic. Confirm the mock received the selection and the intended category.
 4. Press `Ctrl+Shift+L` and check the resulting title and URL.
 5. Open the popup with `Alt+Shift+K`. Firefox reserves `Ctrl+Shift+K` for its [Web Console](https://firefox-source-docs.mozilla.org/devtools-user/keyboard_shortcuts/) on Linux and Windows. The macOS shortcut remains `Command+Shift+K`.
+6. Open the popup page as an extension tab with the test article selected. Click **Copy Markdown** and check that the clipboard write succeeds. Paste a link ending in `/t/example/345/3` into the reply field and confirm the mock receives `topic_id: 345`.
+
+These checks used Selenium and a temporary installation. The clipboard check verified the browser's reported write result. Check the pasted text from the native popup and an account-free profile before release.
 
 `web-ext lint` reported zero errors and two dynamic `innerHTML` warnings in Mozilla Readability's bundled `Readability.js`. Review the detached document handling when updating that dependency. The extension must never render extracted HTML directly in the popup.
 

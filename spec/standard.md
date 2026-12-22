@@ -16,16 +16,9 @@ Clip to Discourse converts web content to Markdown in the browser. Copying requi
 
 ## 3. Core User Experience
 
-### 3.1 Primary interaction (MVP)
+### 3.1 First clip
 
-- User clicks the Clip to Discourse extension icon
-- Popup opens
-- User selects:
-   - clip style
-   - destination (new topic vs append)
-- User clicks Clip
-- Current page is posted to Discourse
-- This should work without bookmarking.
+Open the popup from the extension icon, context menu or keyboard. Select a clip style, then optionally edit the Markdown and add a note. **Copy Markdown** works without a forum. With a connected profile, choose a new topic or an existing topic and press **Clip** to post. Neither action requires a bookmark.
 
 ## 4. UI Components
 
@@ -49,6 +42,7 @@ Radio buttons or checkboxes (mutually exclusive):
    - extracted readable content (not raw HTML)
 - Text selection
    - selected text and its Markdown structure
+- Whole Discourse post (only for a selection within a single post)
 - screenshot (future, not MVP)
 - Link to Archive.org saved version of the page (possibly with automatic trigger to archive the page) (future, not MVP)
 
@@ -119,6 +113,7 @@ or
 - Settings UI must allow creating, naming, deleting, and switching profiles.
 - Popup must allow quick switching of the active profile.
 - A global option allows using the destination site favicon for the extension toolbar icon.
+- Changing a profile's forum clears the old credentials, category, topic, tags and cached favicon. Template and style preferences remain in the profile.
 
 ## 5. Clipping Behaviour
 
@@ -171,7 +166,7 @@ Markdown output only for MVP (no raw HTML retention)
 
 ### 5.2 Discourse payload format
 
-The maxmimum content length for a Discourse post is 50,000 characters. The extension should enforce this limit client-side before posting.
+The extension limits the body to 50,000 UTF-16 code units before posting. Individual forums may impose lower limits.
 
 New topic
 
@@ -182,6 +177,8 @@ Fields:
 - title
 - raw
 - category (optional integer category ID, only used when creating a new topic)
+- tags (optional array of names)
+- featured_link (optional source URL, when enabled for this category)
 
 Reply to topic
 
@@ -236,17 +233,9 @@ Use `chrome.storage.sync` for small non-sensitive global preferences such as `us
 
 No server-side state required.
 
-## 7. Permissions (MVP)
+## 7. Permissions
 
-```json
-"permissions": [
-   "storage",
-   "activeTab",
-   "scripting"
-]
-```
-
-No bookmarks permission required for MVP.
+The [manifest](../manifest.json) requests `storage`, `activeTab`, `scripting`, `identity` and `contextMenus`. Request optional host access for the selected forum within a user action. Copying uses a clipboard write from a button click. No clipboard read or bookmarks access is needed.
 
 ## 8. Security Model (MVP)
 
@@ -271,5 +260,4 @@ These are deliberately excluded from initial implementation:
 - Bookmark-triggered clipping
 - Daily log topic mode
 - Highlight-to-clip
-- Server-side relay (n8n)
 - Firefox / Safari ports

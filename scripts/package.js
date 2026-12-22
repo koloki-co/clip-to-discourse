@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025 Marcus Baw / Koloki Ltd
 // SPDX-License-Identifier: GPL-3.0-only
 
-import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -12,13 +12,10 @@ const execFileAsync = promisify(execFile);
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const archivePath = path.join(rootDir, "clip-to-discourse-extension.zip");
 
-// esbuild inlines every shared/*.js module into whichever bundle(s) import
-// it (directly or via chunks/, see scripts/bundle.js), so the raw shared/*.js
-// sources are never loaded at runtime and are deliberately not listed here.
-// chunks/ contents vary by build (hashed chunk names, and how many chunks
-// esbuild produces), so they're discovered rather than hardcoded.
-const chunkFiles = (await readdir(path.join(rootDir, "chunks")))
-  .map((file) => path.join("chunks", file));
+const chunkFiles = JSON.parse(await readFile(path.join(rootDir, ".cache/clip-chunks.json"), "utf8"));
+if (!chunkFiles.length || !chunkFiles.every((file) => /^chunks\/[\w-]+\.js$/.test(file))) {
+  throw new Error("Invalid bundle outputs. Run npm run bundle before packaging.");
+}
 
 const runtimeFiles = [
   "manifest.json",
@@ -32,7 +29,10 @@ const runtimeFiles = [
   "options/options.css",
   "options/options.bundle.js",
   "shared/theme.css",
-  "assets",
+  "assets/fonts/Lato-Regular.ttf",
+  "assets/fonts/Lato-Bold.ttf",
+  "assets/fonts/OFL.txt",
+  "assets/images/clip-to-discourse-logo-128.png",
   ...chunkFiles
 ];
 
@@ -41,11 +41,15 @@ const stagingDir = await mkdtemp(path.join(tmpdir(), "clip-to-discourse-package-
 try {
   await Promise.all(runtimeFiles.map((file) => cp(
     path.join(rootDir, file),
-    path.join(stagingDir, file),
-    { recursive: true }
+    path.join(stagingDir, file)
   )));
   await rm(archivePath, { force: true });
   await execFileAsync("zip", ["-qr", archivePath, "."], { cwd: stagingDir });
+  const { size } = await stat(archivePath);
+  console.log(`Extension archive: ${Math.ceil(size / 1024)} KiB`);
+  if (size > 512 * 1024) {
+    throw new Error("Archive exceeds 512 KiB. Check for accidental assets or duplicate chunks.");
+  }
 } finally {
   await rm(stagingDir, { recursive: true, force: true });
 }

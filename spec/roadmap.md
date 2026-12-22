@@ -18,7 +18,6 @@ Work in this order. Prepare public changes locally and get Marcus's approval bef
 - [ ] **R77 - Add a note and edit the topic title** for a single clip without changing the profile's templates.
 - [ ] **R78 - Preview and edit the Markdown** before sending. Show truncation and keep the fast posting path.
 - [ ] **R79 - Copy Markdown without a connection**. Allow all clip styles before account setup and keep copied content on the device.
-- [ ] **R80 - Reduce the release archive**. Package runtime assets only, use a smaller logo and check the resulting size and contents.
 - [ ] **R81 - Write the first-clip guide**. Lead the README with installation and a worked example. Cover keyboard shortcuts, tags, account requirements, troubleshooting, reading lists, research and shared excerpts. Prepare a user guide for `clip.koloki.co`.
 - [ ] **R82 - Prepare and verify a release**. Include profile tag defaults, suggestions and lazy extraction. Check R06, run a clean profile test, review release notes and verify the version available after publication.
 - [ ] **R83 - Relaunch**. Correct GitHub topics and description, link the install page from Koloki and the notebook article, and share a short demonstration on the existing [Meta topic](https://meta.discourse.org/t/392335), the blog and Koloki channels.

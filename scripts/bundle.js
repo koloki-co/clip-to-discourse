@@ -1,4 +1,5 @@
 import { context } from "esbuild";
+import { mkdir, writeFile } from "node:fs/promises";
 
 const entryPoints = ["popup/popup.js", "options/options.js", "background.js"];
 const watchMode = process.argv.includes("--watch");
@@ -13,9 +14,7 @@ const buildOptions = {
   // Turndown/Readability dependencies, see R50) land in its own chunk file
   // instead of being inlined into every entry point that shares code with it.
   // esbuild also hoists code shared by 2+ entry points into further chunks;
-  // chunkNames routes all of them into chunks/ (hashed, since more than one
-  // chunk can have no single obvious source name) so scripts/package.js can
-  // glob that one directory for whatever chunks a given build produces.
+  // Record the actual outputs so old hashed chunks cannot enter a release.
   splitting: true,
   outbase: ".",
   outdir: ".",
@@ -31,5 +30,9 @@ if (watchMode) {
   console.log("Watching for changes...");
 } else {
   const { build } = await import("esbuild");
-  await build(buildOptions);
+  const { metafile } = await build({ ...buildOptions, metafile: true });
+  const chunks = Object.keys(metafile.outputs).filter((file) => file.startsWith("chunks/"));
+  // Zensical's clean build removes the repository's top-level .cache.
+  await mkdir("node_modules/.cache", { recursive: true });
+  await writeFile("node_modules/.cache/clip-chunks.json", JSON.stringify(chunks));
 }

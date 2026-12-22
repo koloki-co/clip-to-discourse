@@ -3,11 +3,11 @@
 
 # Extending Clip Styles
 
-A clip style is a user-selectable way to turn the page snapshot into Markdown. The existing styles are `title_url`, `excerpt`, `full_text`, and `text_selection`. Add a style only when its extraction input, template contract, and user-visible purpose are distinct.
+A clip style is a user-selectable way to turn the page snapshot into Markdown. The profile styles are `title_url`, `excerpt`, `full_text`, and `text_selection`. The popup also offers `discourse_post` for a selection inside one post. This contextual choice has a fixed attribution format and cannot be a profile default.
 
 ## Style Contract
 
-Every style needs all of the following:
+Every profile style needs all of the following:
 
 | Concern | Contract |
 | --- | --- |
@@ -26,7 +26,7 @@ Every style needs all of the following:
 3. Add a clearly labelled radio button to `popup/popup.html` and a matching option to the Default Clip Style select in `options/options.html`.
 4. Add the needed options-page template field only when a per-profile template is useful. Wire it through `fields`, `fillProfileForm()`, and `saveProfile()` in `options/options.js`.
 5. Extend `buildTemplateData()` and `buildMarkdown()` in `shared/markdown.js` with only the tokens and dispatch branch the style needs. Unknown tokens intentionally expand to an empty string.
-6. Add the selected-style branch in `popup/popup.js`. Keep extraction lazy: `title_url` must not trigger Readability or HTML conversion, and a new lightweight style should not do so either.
+6. Add the selected-style branch in `popup/draft.js`. Keep extraction lazy: `title_url` must not trigger Readability or HTML conversion, and a new lightweight style should not do so either.
 7. Keep `shared/payload.js` unchanged unless the destination payload itself changes. Clip styles control `raw`; destinations control the shape of the Discourse request.
 8. Add unit tests to the closest focused suite: `shared/__tests__/markdown.test.js`, `shared/__tests__/extract.test.js`, or `popup/__tests__/popup-submit.test.js`.
 9. Add the new style to the all-styles loopback scenario in `tests/e2e/popup.e2e.js`. Assert a distinguishing template marker and meaningful extracted content in the captured `/posts.json` request.

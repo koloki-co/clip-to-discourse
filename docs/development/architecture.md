@@ -13,7 +13,7 @@ Clip To Discourse is a Manifest V3 Chromium extension. It sends a user-requested
 | --- | --- | --- |
 | Action popup | `popup/popup.js` | Read the active page, choose a clip style and destination, build a post, and submit it. |
 | Options page | `options/options.js` | Manage profiles, credentials, defaults, optional host access, connection checks, and User API authorization. |
-| Service worker | `background.js` | Create context menus and refresh the toolbar icon when relevant settings change. |
+| Service worker | `background.js` | Create context menus, handle the direct posting shortcut and refresh the toolbar icon when relevant settings change. |
 
 `scripts/bundle.js` bundles those sources with esbuild into `popup/popup.bundle.js`, `options/options.bundle.js`, and `background.bundle.js`. The bundles are generated artifacts: edit source files, run `npm run bundle`, and reload the extension instead of editing a bundle.
 
@@ -24,7 +24,10 @@ Active browser tab
   -> popup/popup.js injects a read-only page snapshot
   -> shared/extract.js transforms only the selected clip style's content
   -> shared/markdown.js applies the profile template
-  -> shared/payload.js validates destination fields and applies length limits
+  -> popup/draft.js prepares the editable body and optional note
+  -> Copy Markdown writes the body to the clipboard, or:
+  -> shared/destination.js validates the destination
+  -> shared/payload.js applies length limits for posts
   -> shared/discourse.js sends JSON directly to the configured Discourse API
 ```
 
@@ -38,12 +41,13 @@ The popup takes one snapshot when it opens and reuses it for submission. The inj
 | Excerpt | Page text and HTML | Plain and Markdown excerpts are capped by `buildExcerpt()`. |
 | Full page text | Article, main, or body HTML | Mozilla Readability, cleanup, Turndown with GFM support, relative URL resolution, and Markdown post-processing. |
 | Text selection | Selected text and cloned selection HTML | Normalized plain text and Markdown conversion. |
+| Whole Discourse post | Single selected post's `.cooked` body | Markdown blockquote, permalink and available author and date. |
 
 `shared/markdown.js` chooses the profile template and expands tokens such as `{{title}}`, `{{url}}`, `{{excerpt}}`, `{{full-text}}`, and `{{text-selection-markdown}}`. `shared/payload.js` then creates either a new-topic payload (`title`, `raw`, optional `category`) or reply payload (`topic_id`, `raw`). It limits post bodies to 50,000 UTF-16 code units without splitting a Unicode surrogate pair and titles to 255 code units.
 
 ## Discourse API Boundary
 
-`shared/discourse.js` is the only module that talks to Discourse. It sends requests to the selected profile's `<baseUrl>/posts.json`, `<baseUrl>/site.json`, and `<baseUrl>/session/current.json` endpoints using one of two authentication schemes:
+`shared/discourse.js` handles the Discourse API. It sends posts, checks the connection and loads categories, tags and topic titles from the selected profile's base URL. New topics can include tags and a featured link if the selected category allows it. The two authentication schemes are:
 
 - Admin API key: `Api-Key` and `Api-Username` headers.
 - User API: `User-Api-Key` and optional `User-Api-Client-Id` headers.
@@ -54,7 +58,9 @@ Responses are converted to specific, actionable errors before the UI displays th
 
 Profiles, their active identifier, and credentials are held in `chrome.storage.local`. They stay on the current browser device and are not synchronised through the user's browser account. `shared/settings.js` normalizes profiles, migrates pre-profile and pre-local-storage layouts, and serializes profile read-modify-write operations with the Web Locks API when available.
 
-Small non-sensitive global preferences, including the toolbar favicon setting, the HTTP development opt-in, and theme choice, are stored in `chrome.storage.sync`. Favicon image data is cached locally because it can be large and belongs to a specific device profile.
+The toolbar favicon setting, HTTP development opt-in and theme choice live in `chrome.storage.sync`. Favicon data is cached locally against a profile ID and forum address. Changing the forum or deleting the profile clears its cached icon. A partial update to a different forum must never inherit the previous site's credentials, category, topic or tags.
+
+`shared/recent.js` keeps five destination IDs and fingerprints of 50 exact source URLs per connection in `chrome.storage.session`. Only successful posts add entries. Drafts stay in the popup and are discarded when switching profiles or closing it.
 
 ## Permissions And Trust Boundaries
 

@@ -2,6 +2,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import { AUTH_METHODS } from "./constants.js";
+import { positiveId } from "./destination.js";
+
+export async function getTopicTitle(profile, topicId, signal) {
+  const id = positiveId(topicId, "Topic ID");
+  const response = await fetch(`${profile.baseUrl}/t/${id}.json`, {
+    headers: buildAuthHeaders(profile),
+    redirect: "error",
+    signal
+  });
+  if (!response.ok) return "";
+  const topic = await response.json();
+  return topic?.id === id && typeof topic.title === "string" ? topic.title : "";
+}
 
 function buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId }) {
   const effectiveAuthMethod = authMethod || (userApiKey ? AUTH_METHODS.USER_API : AUTH_METHODS.ADMIN_API_KEY);
@@ -108,6 +121,7 @@ export async function createPost({
 }) {
   const response = await fetch(`${baseUrl}/posts.json`, {
     method: "POST",
+    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -153,6 +167,7 @@ export async function testConnection({
 }) {
   const response = await fetch(`${baseUrl}/session/current.json`, {
     method: "GET",
+    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -199,6 +214,7 @@ export async function listCategories({
 }) {
   const response = await fetch(`${baseUrl}/site.json`, {
     method: "GET",
+    redirect: "error",
     headers: {
       "Accept": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -219,10 +235,13 @@ export async function listCategories({
   }
 
   const namesById = new Map(categories.map((category) => [category.id, category.name]));
+  const featured = new Set(Array.isArray(data.topic_featured_link_allowed_category_ids)
+    ? data.topic_featured_link_allowed_category_ids : []);
   return categories
     .filter((category) => Number.isInteger(category.id) && category.name)
     .map((category) => ({
       id: category.id,
+      ...(featured.has(category.id) ? { allowsFeaturedLink: true } : {}),
       name: category.parent_category_id && namesById.has(category.parent_category_id)
         ? `${namesById.get(category.parent_category_id)} / ${category.name}`
         : category.name
@@ -309,7 +328,7 @@ export async function listTags({
 export async function checkUserApiVersion({ baseUrl }) {
   let response;
   try {
-    response = await fetch(`${baseUrl}/user-api-key/new`, { method: "HEAD" });
+    response = await fetch(`${baseUrl}/user-api-key/new`, { method: "HEAD", redirect: "error" });
   } catch (error) {
     throw new Error(`Could not reach ${baseUrl}: ${error.message}`, { cause: error });
   }
@@ -358,6 +377,7 @@ export async function createUserApiDeviceRequest({
 }) {
   const response = await fetch(`${baseUrl}/user-api-key/device.json`, {
     method: "POST",
+    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       application_name: applicationName,
@@ -396,6 +416,7 @@ export async function createUserApiDeviceRequest({
 export async function pollUserApiDeviceRequest({ baseUrl, deviceCode }) {
   const response = await fetch(`${baseUrl}/user-api-key/device/poll.json`, {
     method: "POST",
+    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ device_code: deviceCode })
   });
@@ -439,6 +460,7 @@ export async function revokeUserApiKey({ baseUrl, userApiKey, userApiClientId })
 
   const response = await fetch(`${baseUrl}/user-api-key/revoke`, {
     method: "POST",
+    redirect: "error",
     headers
   });
 

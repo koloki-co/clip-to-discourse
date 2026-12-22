@@ -3,6 +3,7 @@
 
 import { AUTH_METHODS, CLIP_STYLES, DESTINATIONS, THEMES } from "./constants.js";
 import { DEFAULT_CLIP_TEMPLATES } from "./markdown.js";
+import { withStorageLock } from "./storage-lock.js";
 import { normalizeTheme } from "./theme.js";
 
 /**
@@ -140,21 +141,9 @@ function createProfile(overrides = {}) {
   });
 }
 
-// Chrome storage has no transactions, so every read-modify-write on the
-// profiles array must be serialized across the popup, options page, and
-// service worker. All extension contexts share one origin, so a Web Lock
-// gives cross-context mutual exclusion; the promise queue fallback covers
-// environments without navigator.locks and still serializes within a context.
-const PROFILES_LOCK = "clip-to-discourse-profiles";
-let fallbackQueue = Promise.resolve();
-
+// All profiles live in one array, so every change needs the same lock.
 function withProfilesLock(task) {
-  if (typeof navigator !== "undefined" && navigator.locks?.request) {
-    return navigator.locks.request(PROFILES_LOCK, task);
-  }
-  const run = fallbackQueue.then(task, task);
-  fallbackQueue = run.then(() => undefined, () => undefined);
-  return run;
+  return withStorageLock("clip-to-discourse-profiles", task);
 }
 
 // Read and normalize stored state without writing. Reports whether a
@@ -339,20 +328,46 @@ export async function setActiveProfile(profileId) {
   });
 }
 
+// A delayed icon fetch must not restore the old forum after a change or deletion.
+export async function cacheProfileIcon(profile, dataUrl) {
+  await withProfilesLock(async () => {
+    const { profiles, faviconCache = {} } = await chrome.storage.local.get(["profiles", "faviconCache"]);
+    if (!profiles?.some(({ id, baseUrl }) => id === profile.id && baseUrl === profile.baseUrl)) return;
+    faviconCache[profile.id] = { baseUrl: profile.baseUrl, dataUrl };
+    await chrome.storage.local.set({ faviconCache });
+  });
+}
+
+async function withoutProfileIcon(profileId) {
+  const { faviconCache = {} } = await chrome.storage.local.get("faviconCache");
+  delete faviconCache[profileId];
+  return faviconCache;
+}
+
 // Write a merged profile update. Must be called under the lock.
 async function writeProfileUpdate(state, profileId, partial) {
+  const changedForum = Object.hasOwn(partial, "baseUrl") &&
+    normalizeBaseUrl(partial.baseUrl) !== state.profiles.find(({ id }) => id === profileId).baseUrl;
   const updatedProfiles = state.profiles.map((profile) => {
     if (profile.id !== profileId) {
       return profile;
     }
+    // Authorising or revoking can save a partial profile. Never inherit
+    // credentials or posting defaults from a different forum in storage.
     return normalizeProfile({
       ...profile,
+      ...(changedForum ? {
+        apiUsername: "", apiKey: "", userApiKey: "", userApiClientId: "",
+        defaultCategoryId: "", defaultTopicId: "", defaultTags: ""
+      } : {}),
       ...partial,
       id: profile.id
     });
   });
 
-  await chrome.storage.local.set({ profiles: updatedProfiles });
+  const updates = { profiles: updatedProfiles };
+  if (changedForum) updates.faviconCache = await withoutProfileIcon(profileId);
+  await chrome.storage.local.set(updates);
 }
 
 /**
@@ -452,6 +467,7 @@ export async function deleteProfile(profileId) {
       ? state.activeProfileId
       : profiles[0].id;
 
-    await chrome.storage.local.set({ profiles, activeProfileId });
+    const faviconCache = await withoutProfileIcon(profileId);
+    await chrome.storage.local.set({ profiles, activeProfileId, faviconCache });
   });
 }

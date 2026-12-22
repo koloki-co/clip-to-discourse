@@ -8,6 +8,8 @@ else is automatic.
 
 ## Cut the release
 
+First check the permission disclosures against the saved Chrome Web Store form. Review the generated notes for omissions, including performance improvements. Once the version changes, run `npm run screenshots` to capture the version shown to users. For a logo replacement, update the 16, 32, 48 and 128 px PNGs and the guide's copy of the 128 px icon. The SVG master stays out of all archives.
+
 ```bash
 npm run release:dry   # confirm the version bump and changelog
 npm run release       # bump, changelog, commit, tag

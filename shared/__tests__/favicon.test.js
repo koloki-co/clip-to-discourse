@@ -2,8 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import manifest from "../../manifest.json";
 import { AUTH_METHODS } from "../constants.js";
 import { updateActionIconForProfile } from "../favicon.js";
+
+const defaultIcon = {
+  path: {
+    16: "/assets/images/clip-to-discourse-logo-16.png",
+    32: "/assets/images/clip-to-discourse-logo-32.png"
+  }
+};
 
 const profile = {
   id: "profile-1",
@@ -22,11 +30,7 @@ class OffscreenCanvasMock {
     this.context = {
       clearRect: vi.fn(),
       drawImage: vi.fn(),
-      fillRect: vi.fn(),
-      fillText: vi.fn(),
-      getImageData: vi.fn(() => ({
-        source: this.context.drawImage.mock.calls.length > 0 ? "favicon" : "fallback"
-      }))
+      getImageData: vi.fn(() => ({ source: "favicon" }))
     };
   }
 
@@ -48,9 +52,10 @@ beforeEach(() => {
   }));
 
   vi.stubGlobal("chrome", {
+    runtime: { getManifest: () => manifest },
     storage: {
       local: {
-        get: vi.fn(async () => ({ faviconCache: cache })),
+        get: vi.fn(async () => ({ faviconCache: cache, profiles: [profile] })),
         set: vi.fn(async (items) => {
           cache = items.faviconCache;
         })
@@ -69,10 +74,17 @@ afterEach(() => {
 });
 
 describe("updateActionIconForProfile", () => {
+  it("shows the packaged logo and copy hint without a connection", async () => {
+    await updateActionIconForProfile(undefined, true);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(action.setIcon).toHaveBeenCalledWith(defaultIcon);
+    expect(action.setTitle).toHaveBeenCalledWith({ title: "Clip To Discourse - copy Markdown or connect a forum" });
+  });
+
   it("uses and caches the destination favicon when enabled", async () => {
     await updateActionIconForProfile(profile, true);
 
-    expect(fetchMock).toHaveBeenCalledWith("https://forum.example.com/favicon.ico");
+    expect(fetchMock).toHaveBeenCalledWith("https://forum.example.com/favicon.ico", { redirect: "error" });
     expect(action.setIcon).toHaveBeenCalledWith({
       imageData: {
         16: { source: "favicon" },
@@ -80,7 +92,13 @@ describe("updateActionIconForProfile", () => {
       }
     });
     expect(action.setTitle).toHaveBeenCalledWith({ title: "Clip To Discourse" });
-    expect(cache[profile.id]).toBe("data:image/png;base64,AQID");
+    expect(cache[profile.id]).toEqual({ baseUrl: profile.baseUrl, dataUrl: "data:image/png;base64,AQID" });
+  });
+
+  it("refetches the icon when a profile moves to another forum", async () => {
+    await updateActionIconForProfile(profile, true);
+    await updateActionIconForProfile({ ...profile, baseUrl: "https://other.example" }, true);
+    expect(fetchMock).toHaveBeenLastCalledWith("https://other.example/favicon.ico", { redirect: "error" });
   });
 
   // Regression: createImageBitmap cannot decode SVG blobs in Chromium, and
@@ -101,9 +119,7 @@ describe("updateActionIconForProfile", () => {
     await expect(updateActionIconForProfile(profile, true)).resolves.toBeUndefined();
 
     expect(createImageBitmap).not.toHaveBeenCalled();
-    expect(action.setIcon).toHaveBeenCalledWith({
-      imageData: { 16: { source: "fallback" }, 32: { source: "fallback" } }
-    });
+    expect(action.setIcon).toHaveBeenCalledWith(defaultIcon);
     expect(cache[profile.id]).toBeUndefined();
   });
 
@@ -114,9 +130,7 @@ describe("updateActionIconForProfile", () => {
 
     await expect(updateActionIconForProfile(profile, true)).resolves.toBeUndefined();
 
-    expect(action.setIcon).toHaveBeenCalledWith({
-      imageData: { 16: { source: "fallback" }, 32: { source: "fallback" } }
-    });
+    expect(action.setIcon).toHaveBeenCalledWith(defaultIcon);
     expect(cache[profile.id]).toBeUndefined();
   });
 
@@ -131,20 +145,23 @@ describe("updateActionIconForProfile", () => {
 
     await expect(updateActionIconForProfile(profile, true)).resolves.toBeUndefined();
 
-    expect(action.setIcon).toHaveBeenCalledWith({
-      imageData: { 16: { source: "fallback" }, 32: { source: "fallback" } }
+    expect(action.setIcon).toHaveBeenCalledWith(defaultIcon);
+  });
+
+  it("keeps favicon requests on the configured site and respects the HTTP preference", async () => {
+    await updateActionIconForProfile({ ...profile, baseUrl: "HTTP://forum.example.com" }, true);
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({
+      ok: true, text: async () => '<link rel="icon" href="https://cdn.example.com/favicon.png">'
     });
+    await updateActionIconForProfile(profile, true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("uses the fallback icon without fetching when disabled", async () => {
     await updateActionIconForProfile(profile, false);
 
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(action.setIcon).toHaveBeenCalledWith({
-      imageData: {
-        16: { source: "fallback" },
-        32: { source: "fallback" }
-      }
-    });
+    expect(action.setIcon).toHaveBeenCalledWith(defaultIcon);
   });
 });

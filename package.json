@@ -19,7 +19,9 @@
     "dev": "npm run bundle:watch",
     "build": "npm run lint && npm run test && npm run bundle && npm run version:check",
     "package": "npm run build && node scripts/package.js",
-    "screenshots": "npm run package && node scripts/generate-screenshots.js",
+    "package:edge": "npm run build && node scripts/package.js edge",
+    "package:firefox": "npm run build && node scripts/package.js firefox",
+    "screenshots": "npm run package && CLIP_SCREENSHOTS=1 playwright test",
     "release": "commit-and-tag-version",
     "release:dry": "commit-and-tag-version --dry-run"
   },

@@ -1,30 +1,44 @@
 <!-- SPDX-FileCopyrightText: 2025 Marcus Baw / Koloki Ltd -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
-# Privacy Permission Justification
+# Chrome Web Store privacy practices
 
-Copy the relevant text below into the Chrome Web Store Developer Dashboard's Privacy practices form. These statements describe Clip To Discourse v0.21.0.
+Single purpose: turn a web page or selection into a Markdown clip that the user can copy or post directly to their chosen Discourse forum.
 
-## storage
+## Before submission (R06)
 
-Clip To Discourse uses extension storage to retain the user's settings, including their selected Discourse server, clipping preferences, and API credentials. This data remains in the browser's extension storage and is sent only to the Discourse server selected by the user when they create a clip.
+Compare the Developer Dashboard's saved answers with the [manifest](manifest.json), [privacy policy](docs/privacy.md) and [Google's user data FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq). Google requires disclosure even for local processing. The public store summary cannot confirm the saved answers.
 
-## activeTab
+- Review website content (text, HTML, links and selected or extracted content), web history (page title, URL and session fingerprints), authentication information (API keys and device authorisation) and personally identifiable information (forum usernames, account and client identifiers). Consider personal communications if users clip private messages. Read the dashboard definitions before confirming each category.
+- The extension reads a page on demand. It has no continuous activity tracking, advertising or analytics. It can process sensitive content on pages the user chooses. Avoid a blanket claim that no user data is handled.
+- Confirm the limited-use statements, who receives the data, local storage, browser sync, session retention and optional HTTP risk. Verify the exact public policy URL in a signed-out browser. Record the reviewed release version and date without storing a dashboard export in Git.
 
-Clip To Discourse uses access to the active tab only after the user invokes the extension. It reads the current page's URL, title, and user-selected or extracted content so the user can save that page as a topic or post in their Discourse instance.
+## Permission explanations
 
-## scripting
+### storage
 
-Clip To Discourse injects its own content-extraction script into the active page after the user invokes the extension. The script identifies the requested page content, such as the article text, selection, title, and canonical URL, to prepare the user's clip. It does not inject third-party code.
+Store forum profiles, templates, API credentials and cached site icons locally. Sync only theme, toolbar icon preference and HTTP opt-in through the browser. Session storage keeps up to five recent topic IDs and fingerprints of the last 50 clipped URLs per connection for duplicate reminders.
 
-## identity
+### activeTab
 
-Clip To Discourse uses Chrome Identity only when the user chooses the optional Discourse User API authorization flow. This obtains a user-authorized Discourse API key without requiring the user to manually copy it. It is not used to sign in to an external Clip To Discourse service.
+Read the active page when the user opens the extension or invokes a clipping shortcut. The extension needs its title, URL and content to prepare the requested clip.
 
-## contextMenus
+### scripting
 
-Clip To Discourse adds context-menu actions so the user can create a clip directly from a page, selected text, or link. The actions run only when chosen by the user.
+Run the extension's bundled page reader in the active tab to capture text, selection, HTML and available post metadata. Conversion to Markdown takes place locally. The extension loads no remote executable code.
 
-## Optional Site Access
+### identity
 
-The extension requests access to the user's configured Discourse server only after the user enters or authorizes that server. HTTPS access is used for normal operation. HTTP access is available only through an explicit advanced opt-in for self-hosted Discourse installations that do not support HTTPS. Site access is used solely to send the clip and authenticated request to that user-selected server.
+Complete the browser redirect flow for User API authorisation on older Discourse sites. Current sites can use device approval. The extension has no separate account service.
+
+### contextMenus
+
+Offer a command on a page, link or text selection to open the clip popup.
+
+### Optional host access
+
+Users can choose their own hosted or self-hosted Discourse forum. Request browser access for its host to authorise, test or revoke access, fetch available categories, tags, topic titles and the optional toolbar icon, and submit posts. HTTPS is the default. Plaintext HTTP requires explicit opt-in.
+
+### Clipboard
+
+Copy Markdown writes the prepared body and note to the system clipboard after a button click. The extension never reads the clipboard. It requests no persistent clipboard permission.

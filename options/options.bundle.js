@@ -1,6 +1,6 @@
 import {
   attachTagAutocomplete
-} from "../chunks/chunk-KOVULRPE.js";
+} from "../chunks/chunk-G73EIQFB.js";
 import {
   AUTH_METHODS,
   CLIP_STYLES,
@@ -21,8 +21,9 @@ import {
   saveProfile,
   setActiveProfile,
   testConnection,
+  topicIdFromInput,
   updateActionIconForProfile
-} from "../chunks/chunk-QXNHU4SB.js";
+} from "../chunks/chunk-UQUPL6SO.js";
 import "../chunks/chunk-YLVDSGH3.js";
 
 // shared/user-api-crypto.js
@@ -146,6 +147,7 @@ var errors = {
 };
 var profiles = [];
 var activeProfileId = "";
+var formBaseUrl = "";
 var useFaviconForIcon = false;
 var categoriesLoadedForProfileId = "";
 var resetDefaultTagSuggestions = attachTagAutocomplete({
@@ -158,7 +160,7 @@ var resetDefaultTagSuggestions = attachTagAutocomplete({
     if (!isProfileConnected(profile) || profile.baseUrl !== baseUrl || profile.authMethod !== authMethod) {
       throw new Error("Save a connected profile to load tag suggestions, or enter tags manually.");
     }
-    if (baseUrl.startsWith("http:") && !fields.allowHttp.checked) {
+    if (/^http:/i.test(baseUrl) && !fields.allowHttp.checked) {
       throw new Error("Enable Allow HTTP to load tags from this site, or enter tags manually.");
     }
     if (!await chrome.permissions.contains({ origins: [getOriginPattern(baseUrl)] })) {
@@ -220,10 +222,16 @@ function setDefaultCategoryOptions(categories, selectedId = "") {
 var categoriesLoading = false;
 async function loadDefaultCategories() {
   const profile = activeProfileCredentials();
+  const requestId = activeProfileId;
+  const stillCurrent = () => requestId === activeProfileId && profile.baseUrl === activeProfileCredentials().baseUrl;
   if (!profile.baseUrl || categoriesLoadedForProfileId === activeProfileId) {
     return;
   }
   if (categoriesLoading) {
+    return;
+  }
+  if (!validateBaseUrlField()) {
+    defaultCategoryStatus.textContent = "Check the forum address and HTTP preference before loading categories.";
     return;
   }
   if (profile.authMethod === AUTH_METHODS.USER_API && !profile.userApiKey) {
@@ -239,13 +247,15 @@ async function loadDefaultCategories() {
   defaultCategoryStatus.textContent = "Loading categories...";
   try {
     await ensureHostPermission(profile.baseUrl);
+    if (!stillCurrent()) return;
     const selectedId = fields.defaultCategoryId.value;
     const categories = await listCategories(profile);
+    if (!stillCurrent()) return;
     setDefaultCategoryOptions(categories, selectedId);
     categoriesLoadedForProfileId = activeProfileId;
     defaultCategoryStatus.textContent = categories.length ? `${categories.length} available categories loaded.` : "No categories are available to this account.";
   } catch (error) {
-    defaultCategoryStatus.textContent = error.message || "Categories could not be loaded.";
+    if (stillCurrent()) defaultCategoryStatus.textContent = error.message || "Categories could not be loaded.";
   } finally {
     fields.defaultCategoryId.disabled = false;
     categoriesLoading = false;
@@ -321,7 +331,7 @@ function validateBaseUrlField() {
   }
   try {
     const parsed = new URL(baseUrl);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    if (!/^https?:\/\//i.test(baseUrl) || /[\\?#\s]/.test(baseUrl) || parsed.hostname.includes("*") || parsed.username || parsed.password) {
       throw new Error("Invalid protocol");
     }
     if (parsed.protocol === "http:" && !fields.allowHttp?.checked) {
@@ -341,11 +351,9 @@ function getOriginPattern(baseUrl) {
 }
 async function ensureHostPermission(baseUrl) {
   const originPattern = getOriginPattern(baseUrl);
-  const alreadyGranted = await chrome.permissions.contains({ origins: [originPattern] });
-  if (alreadyGranted) return true;
   const granted = await chrome.permissions.request({ origins: [originPattern] });
   if (!granted) {
-    throw new Error(`Browser access to ${new URL(baseUrl).origin} was not granted. Authorize that site when Chrome asks so Clip To Discourse can connect directly to it.`);
+    throw new Error(`Browser access to ${new URL(baseUrl).origin} was not granted. Allow access when your browser asks so Clip To Discourse can connect directly to it.`);
   }
   return true;
 }
@@ -383,6 +391,7 @@ function renderProfiles() {
 }
 function fillProfileForm(profile) {
   fields.baseUrl.value = profile.baseUrl || "";
+  formBaseUrl = fields.baseUrl.value;
   setAuthMethod(profile.authMethod || AUTH_METHODS.USER_API);
   fields.apiUsername.value = profile.apiUsername || "";
   fields.apiKey.value = profile.apiKey || "";
@@ -445,6 +454,8 @@ async function loadSettings() {
   refreshHttpWarning();
 }
 function setButtonsDisabled(disabled) {
+  fields.baseUrl.disabled = disabled;
+  fields.allowHttp.disabled = disabled;
   submitButton.disabled = disabled;
   testButton.disabled = disabled;
   addProfileButton.disabled = disabled;
@@ -471,6 +482,8 @@ async function handleSubmit(event) {
   setStatus("Saving...");
   const targetProfileId = activeProfileId;
   try {
+    const defaultTopic = fields.defaultTopicId.value.trim();
+    const defaultTopicId = defaultTopic ? String(topicIdFromInput(defaultTopic, fields.baseUrl.value)) : "";
     await ensureHostPermission(fields.baseUrl.value);
     const authMethod = getActiveAuthMethod();
     if (authMethod === AUTH_METHODS.USER_API && !fields.userApiClientId.value.trim()) {
@@ -486,7 +499,7 @@ async function handleSubmit(event) {
       defaultClipStyle: fields.defaultClipStyle.value,
       defaultDestination: fields.defaultDestination.value,
       defaultCategoryId: fields.defaultCategoryId.value,
-      defaultTopicId: fields.defaultTopicId.value,
+      defaultTopicId,
       defaultTags: fields.defaultTags.value,
       titleTemplate: fields.titleTemplate.value,
       titleUrlTemplate: fields.titleUrlTemplate.value,
@@ -502,7 +515,8 @@ async function handleSubmit(event) {
     await loadSettings();
     await updateActionIconForProfile(
       profiles.find((profile) => profile.id === activeProfileId),
-      fields.useFaviconForIcon.checked
+      fields.useFaviconForIcon.checked,
+      fields.allowHttp.checked
     );
     setStatus("Settings saved.");
   } catch (error) {
@@ -554,7 +568,7 @@ async function handleTestConnection() {
 }
 function getUserApiRedirectUrl() {
   if (typeof chrome === "undefined" || !chrome.identity?.getRedirectURL) {
-    throw new Error("Chrome identity API is unavailable. Ensure the extension has identity permission.");
+    throw new Error("Browser identity API is unavailable. Ensure the extension has identity permission.");
   }
   return chrome.identity.getRedirectURL("discourse-user-api");
 }
@@ -621,6 +635,9 @@ async function handleConnectUserApi() {
         publicKey: publicKeyPem
       });
       const authorizationUrl = deviceRequest.verification_uri_with_request || deviceRequest.verification_uri;
+      if (new URL(authorizationUrl).origin !== new URL(baseUrl).origin) {
+        throw new Error("The authorization address does not match this forum. Check the forum address.");
+      }
       setUserApiDeviceCode(deviceRequest.user_code);
       setUserApiStatus("Complete authorization in the Discourse window. This page will update automatically.");
       window.open(authorizationUrl, "_blank", "noopener");
@@ -708,6 +725,8 @@ async function handleConnectUserApi() {
     await saveProfile(targetProfileId, {
       baseUrl,
       authMethod: AUTH_METHODS.USER_API,
+      apiKey: fields.apiKey.value,
+      apiUsername: fields.apiUsername.value,
       userApiKey: decrypted.key,
       userApiClientId: clientId
     });
@@ -810,7 +829,8 @@ async function handleProfileChange(selectedId) {
   await loadSettings();
   await updateActionIconForProfile(
     profiles.find((profile) => profile.id === activeProfileId),
-    fields.useFaviconForIcon.checked
+    fields.useFaviconForIcon.checked,
+    fields.allowHttp.checked
   );
   setStatus("");
 }
@@ -875,7 +895,7 @@ async function handleDuplicateProfile() {
   try {
     const profile = await duplicateProfile(activeProfileId);
     await loadSettings();
-    await updateActionIconForProfile(profile, fields.useFaviconForIcon.checked);
+    await updateActionIconForProfile(profile, fields.useFaviconForIcon.checked, fields.allowHttp.checked);
     setStatus(`Profile duplicated as "${profile.name}".`);
   } catch (error) {
     setStatus(error.message || "The profile could not be duplicated.", true);
@@ -898,7 +918,8 @@ async function handleCreateProfile() {
     await loadSettings();
     await updateActionIconForProfile(
       profiles.find((profile) => profile.id === activeProfileId),
-      fields.useFaviconForIcon.checked
+      fields.useFaviconForIcon.checked,
+      fields.allowHttp.checked
     );
     setStatus(`Profile "${name}" created.`);
   } catch (error) {
@@ -929,7 +950,8 @@ async function handleConfirmDeleteProfile() {
     await loadSettings();
     await updateActionIconForProfile(
       profiles.find((profile) => profile.id === activeProfileId),
-      fields.useFaviconForIcon.checked
+      fields.useFaviconForIcon.checked,
+      fields.allowHttp.checked
     );
     setStatus("Profile deleted.");
   } catch (error) {
@@ -985,6 +1007,20 @@ connectUserApiButton.addEventListener("click", handleConnectUserApi);
 revokeUserApiButton.addEventListener("click", handleRevokeUserApi);
 fields.defaultCategoryId.addEventListener("pointerdown", loadDefaultCategories);
 fields.baseUrl.addEventListener("input", refreshHttpWarning);
+fields.baseUrl.addEventListener("input", () => {
+  const previousUrl = formBaseUrl;
+  formBaseUrl = activeProfileCredentials().baseUrl;
+  if (!previousUrl || previousUrl === formBaseUrl) return;
+  const hadConnection = fields.userApiKey.value || fields.apiKey.value || fields.apiUsername.value || fields.defaultCategoryId.value || fields.defaultTopicId.value || fields.defaultTags.value;
+  fields.userApiKey.value = fields.apiKey.value = fields.apiUsername.value = "";
+  fields.userApiClientId.value = fields.defaultTopicId.value = fields.defaultTags.value = "";
+  categoriesLoadedForProfileId = "";
+  setDefaultCategoryOptions([]);
+  if (!hadConnection) return;
+  defaultCategoryStatus.textContent = "Connect this forum to load categories.";
+  refreshUserApiControls();
+  setStatus("Forum address changed. Reconnect and choose a destination, or reload to keep the saved settings.");
+});
 fields.baseUrl.addEventListener("input", resetDefaultTagSuggestions);
 if (fields.allowHttp) {
   fields.allowHttp.addEventListener("change", updateHttpWarningVisibility);

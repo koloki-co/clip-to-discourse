@@ -2,19 +2,19 @@
   "manifest_version": 3,
   "name": "Clip To Discourse",
   "version": "0.21.3",
-  "description": "Clip web pages to your personal Discourse instance via API",
+  "description": "Save links, articles and selected text to Discourse as topics or replies, or copy Markdown without an account.",
   "icons": {
-    "16": "assets/images/clip-to-discourse-logo.png",
-    "32": "assets/images/clip-to-discourse-logo.png",
-    "48": "assets/images/clip-to-discourse-logo.png",
-    "128": "assets/images/clip-to-discourse-logo.png"
+    "16": "assets/images/clip-to-discourse-logo-16.png",
+    "32": "assets/images/clip-to-discourse-logo-32.png",
+    "48": "assets/images/clip-to-discourse-logo-48.png",
+    "128": "assets/images/clip-to-discourse-logo-128.png"
   },
   "action": {
     "default_title": "Clip to Discourse",
     "default_popup": "popup/popup.html",
     "default_icon": {
-      "16": "assets/images/clip-to-discourse-logo.png",
-      "32": "assets/images/clip-to-discourse-logo.png"
+      "16": "assets/images/clip-to-discourse-logo-16.png",
+      "32": "assets/images/clip-to-discourse-logo-32.png"
     }
   },
   "background": {

@@ -8,6 +8,7 @@ import {
   checkUserApiVersion,
   createUserApiDeviceRequest,
   createPost,
+  getTopicTitle,
   listCategories,
   listTags,
   pollUserApiDeviceRequest,
@@ -19,6 +20,19 @@ import { AUTH_METHODS, CLIP_STYLES, DESTINATIONS, MAX_TITLE_LENGTH } from "../co
 describe("integration", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("only shows the requested topic's title from the configured forum", async () => {
+    const profile = { baseUrl: "https://forum.example/community", userApiKey: "test-only" };
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ id: 42, title: "Reading list" }) }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await getTopicTitle(profile, 42)).toBe("Reading list");
+    expect(fetchMock).toHaveBeenCalledWith("https://forum.example/community/t/42.json", expect.objectContaining({
+      redirect: "error", headers: { "User-Api-Key": "test-only" }
+    }));
+    expect(await getTopicTitle(profile, 43)).toBe("");
+    fetchMock.mockResolvedValueOnce({ ok: false });
+    expect(await getTopicTitle(profile, 42)).toBe("");
   });
 
   it("posts a new topic payload", async () => {
@@ -384,6 +398,7 @@ describe("integration", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, options] = fetchMock.mock.calls[0];
     expect(url).toBe("https://forum.example.com/user-api-key/revoke");
+    expect(options.redirect).toBe("error");
     expect(options.method).toBe("POST");
     expect(options.headers["User-Api-Key"]).toBe("user-key");
     expect(options.headers["User-Api-Client-Id"]).toBe("client-123");

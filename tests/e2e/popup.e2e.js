@@ -13,6 +13,69 @@ async function selectFixtureText(page) {
   });
 }
 
+test("copies editable Markdown without connecting, posting or changing templates", async ({
+  extension, fixtureSite, page, mockDiscourse
+}) => {
+  await page.goto(fixtureSite.url);
+  await selectFixtureText(page);
+  const popup = await extension.triggerAction(page);
+  await expect(popup.getByRole("link", { name: "Connect a forum" })).toBeVisible();
+  await expect(popup.getByRole("button", { name: "Clip", exact: true })).toBeHidden();
+  await expect(popup.getByRole("radio", { name: "Text selection" })).toBeChecked();
+  await popup.bringToFront();
+  // Paste with the keyboard in the temporary profile. No clipboard-read grant.
+  const destination = popup.locator("#paste-test");
+  await popup.evaluate(() => {
+    const textarea = document.createElement("textarea");
+    textarea.id = "paste-test";
+    document.body.append(textarea);
+  });
+  const copy = popup.getByRole("button", { name: "Copy Markdown" });
+  await copy.click();
+  await expect(popup.locator("#status")).toContainText("Markdown copied");
+  await destination.press("ControlOrMeta+v");
+  await expect(destination).toHaveValue(/Important \*\*selected text\*\*/);
+  await popup.locator("summary").click();
+  await expect(popup.getByLabel("Clip Markdown")).toHaveValue(/Important/);
+  await popup.getByLabel("Note (included above the clip)").fill("Remember this");
+  await popup.getByLabel("Clip Markdown").fill("**Edited**");
+  await popup.locator("summary").click();
+  await copy.click();
+  await expect(popup.locator("#status")).toContainText("Markdown copied");
+  await destination.fill("");
+  await destination.press("ControlOrMeta+v");
+  await expect(destination).toHaveValue("Remember this\n\n**Edited**");
+  expect(mockDiscourse.requests).toHaveLength(0);
+  expect(JSON.stringify(await extension.getStorage())).not.toContain("Remember this");
+});
+
+test("keeps edits across style switches, warns about truncation and posts the preview", async ({
+  extension, fixtureSite, page, mockDiscourse
+}) => {
+  const profile = connectedAdminProfile({ baseUrl: mockDiscourse.baseUrl });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, allowHttp: true });
+  await page.goto(fixtureSite.url);
+  const popup = await extension.triggerAction(page);
+  await popup.locator("summary").click();
+  const body = popup.getByLabel("Clip Markdown");
+  await expect(body).toHaveValue(/Playwright Fixture Article/);
+  await popup.getByLabel("New topic title").fill("A better title");
+  await popup.getByLabel("Note (included above the clip)").fill("Read again");
+  await body.fill("A".repeat(50000));
+  await expect(popup.locator("#length")).toContainText("50,000");
+  await body.fill("An edited quote");
+  await popup.getByRole("radio", { name: "Full page text" }).check();
+  await expect(body).toHaveValue(/Full-page fixture content/);
+  await popup.getByRole("radio", { name: "Title + URL", exact: true }).check();
+  await expect(body).toHaveValue("An edited quote");
+  await popup.getByRole("button", { name: "Clip", exact: true }).click();
+  await expect(popup.locator("#status")).toContainText("Clipped successfully");
+  expect(mockDiscourse.requests.find(({ path }) => path === "/posts.json").body).toEqual({
+    category: 1, title: "A better title", raw: "Read again\n\nAn edited quote"
+  });
+  expect(JSON.stringify(await extension.getStorage())).not.toContain("A better title");
+});
+
 test("posts only the selected text and source metadata using the default template", async ({
   extension,
   fixtureSite,
@@ -23,6 +86,7 @@ test("posts only the selected text and source metadata using the default templat
   await extension.setStorage({
     profiles: [profile],
     activeProfileId: profile.id,
+    allowHttp: true,
     useFaviconForIcon: false
   });
   await page.goto(fixtureSite.url);
@@ -46,6 +110,54 @@ test("posts only the selected text and source metadata using the default templat
     `### Playwright Fixture Article\n${fixtureSite.url}\n\nImportant **selected text** for clipping.\n\n${fixtureSite.url}`
   );
   expect(postRequest.body.title).toBe("Clip: Playwright Fixture Article");
+  expect(postRequest.body.featured_link).toBeUndefined();
+});
+
+test("offers a whole post and featured link only with a matching source and category", async ({
+  extension, fixtureSite, page, mockDiscourse
+}) => {
+  const profile = connectedAdminProfile({ baseUrl: mockDiscourse.baseUrl });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, allowHttp: true });
+  const source = new URL("/community/t/a-topic/123/7", fixtureSite.url);
+  await page.goto(source.href);
+  await page.setContent(`<title>Research notes</title><article data-post-id="421">
+    <div class="names"><span class="username">Alice</span></div>
+    <div class="post-date"><time datetime="2026-11-04T18:22Z"></time></div>
+    <div class="cooked">
+      <p id="selection-source">A quote by <a href="/u/alice">Alice</a></p>
+      <p><b>More</b> context.</p>
+      <img src="/uploads/photo.png" alt="Photo">
+      <a href="./8">Next post</a>
+    </div>
+    <button>Like</button></article>`);
+  await selectFixtureText(page);
+  const popup = await extension.triggerAction(page);
+  await popup.locator("summary").click();
+  await expect.poll(() => popup.getByLabel("Clip Markdown").inputValue()).toContain(`[Alice](${source.origin}/u/alice)`);
+  await popup.locator("summary").click();
+  await popup.getByLabel("Whole Discourse post").check();
+  const category = popup.getByLabel("Category", { exact: true });
+  await category.focus();
+  const featured = popup.getByLabel("Feature the source link");
+  await expect(featured).toBeHidden();
+  await category.selectOption("2");
+  await featured.check();
+  await popup.getByRole("button", { name: "Clip", exact: true }).click();
+  await expect(popup.locator("#status")).toContainText("Clipped successfully");
+  const post = mockDiscourse.requests.find(({ path }) => path === "/posts.json").body;
+  expect(post.featured_link).toBe(`${source.origin}/community/p/421`);
+  expect(post.raw).toContain("Alice, 2026-11-04");
+  expect(post.raw).toContain("> **More** context.");
+  expect(post.raw).toContain(`[Alice](${source.origin}/u/alice)`);
+  expect(post.raw).toContain(`![Photo](${source.origin}/uploads/photo.png)`);
+  expect(post.raw).toContain(`[Next post](${source.origin}/community/t/a-topic/123/8)`);
+  expect(post.raw).not.toContain("Like");
+  await expect(popup.locator("#duplicate")).toContainText("Already clipped");
+  await popup.getByLabel("Append to existing topic").check();
+  await expect(popup.locator("#recent-topics option")).toHaveAttribute("value", "9001");
+  await popup.getByRole("button", { name: "Clear recent clips" }).click();
+  await expect(popup.locator("#recent-topics option")).toHaveCount(0);
+  await expect(popup.locator("#duplicate")).toBeHidden();
 });
 
 test("offers tag completions for the last comma-separated tag", async ({ extension, fixtureSite, mockDiscourse, page }) => {
@@ -111,7 +223,7 @@ test("posts every clip style to the configured Discourse endpoint", async ({
 
   for (const [index, style] of styles.entries()) {
     await popup.getByRole("radio", { name: style.name, exact: true }).check();
-    await popup.getByRole("button", { name: "Clip" }).click();
+    await popup.getByRole("button", { name: "Clip", exact: true }).click();
     await expect.poll(() => mockDiscourse.requests.filter((request) => request.path === "/posts.json").length)
       .toBe(index + 1);
     await expect(popup.getByRole("status").last()).toContainText("Clipped successfully");
@@ -147,14 +259,25 @@ test("switches profile, persists it, and posts a reply with that profile", async
   await extension.setStorage({
     profiles: [profileA, profileB],
     activeProfileId: profileA.id,
+    allowHttp: true,
     useFaviconForIcon: false
   });
   await page.goto(fixtureSite.url);
 
   const popup = await extension.triggerAction(page);
+  await popup.locator("summary").click();
+  await popup.locator("#note").fill("Private notes for Forum A");
+  await popup.locator("#markdown").fill("Forum A content");
   await popup.getByRole("combobox", { name: "Profile" }).selectOption(profileB.id);
   await expect(popup.getByRole("radio", { name: "Append to existing topic" })).toBeChecked();
-  await expect(popup.getByRole("spinbutton", { name: "Topic ID" })).toHaveValue("345");
+  const topic = popup.getByLabel("Topic link or ID");
+  await expect(topic).toHaveValue("345");
+  await topic.fill(`${mockDiscourse.baseUrl}/t/notes/345`);
+  await popup.getByRole("button", { name: "Clip" }).click();
+  await expect(popup.locator("#status")).toContainText("switch profiles");
+  expect(mockDiscourse.alternate.requests.some(({ path }) => path === "/posts.json")).toBe(false);
+  await topic.fill(`${mockDiscourse.alternate.baseUrl}/t/notes/345/8?u=example`);
+  await expect(popup.locator("#topic-status")).toHaveText("#345: Research journal");
   await popup.getByRole("button", { name: "Clip" }).click();
   await expect(popup.getByRole("status").last()).toContainText("Clipped successfully");
 
@@ -165,4 +288,5 @@ test("switches profile, persists it, and posts a reply with that profile", async
   expect(postRequest.headers["api-key"]).toBe("e2e-not-a-secret-b");
   expect(postRequest.headers["api-username"]).toBe("e2e-user-b");
   expect(postRequest.body.topic_id).toBe(345);
+  expect(postRequest.body.raw).not.toContain("Forum A");
 });

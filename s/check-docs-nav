@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Marcus Baw / Koloki Ltd
+# SPDX-License-Identifier: GPL-3.0-only
+set -euo pipefail
+cd "$(dirname "$0")/.."
+diff -u <(cd docs && find . -name '*.md' -type f | sed 's|^\./||' | sort) \
+  <(grep -Eo '[[:alnum:]_./-]+\.md$' mkdocs.yml | sort)

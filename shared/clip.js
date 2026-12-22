@@ -9,17 +9,11 @@
 
 import { CLIP_STYLES, DESTINATIONS } from "./constants.js";
 import { applyTitleTemplate, buildMarkdown, fallbackTitle, normalizeTitle } from "./markdown.js";
-import { buildPayload } from "./payload.js";
+import { buildPayload, parseTags } from "./payload.js";
+import { positiveId } from "./destination.js";
 import { createPost } from "./discourse.js";
 import { isProfileConnected } from "./settings.js";
-
-function parsePositiveId(value, label) {
-  const numeric = Number(value);
-  if (!Number.isInteger(numeric) || numeric <= 0) {
-    throw new Error(`${label} must be a positive number.`);
-  }
-  return numeric;
-}
+import { rememberClip } from "./recent.js";
 
 /**
  * Read a tab's title and URL via an injected script, for the `title_url`
@@ -78,12 +72,12 @@ export async function clipTabWithProfileDefaults(tab, profile) {
     if (!profile.defaultCategoryId) {
       throw new Error("No default category is set for this profile. Open the popup and set a default category first.");
     }
-    categoryId = parsePositiveId(profile.defaultCategoryId, "Default category ID");
+    categoryId = positiveId(profile.defaultCategoryId, "Default category ID");
   } else if (destination === DESTINATIONS.APPEND_TOPIC) {
     if (!profile.defaultTopicId) {
       throw new Error("No default topic is set for this profile. Open the popup and set a default topic first.");
     }
-    topicId = parsePositiveId(profile.defaultTopicId, "Default topic ID");
+    topicId = positiveId(profile.defaultTopicId, "Default topic ID");
   }
 
   const pageInfo = await fetchTabPageInfo(tab.id);
@@ -106,10 +100,11 @@ export async function clipTabWithProfileDefaults(tab, profile) {
     title: topicTitle,
     categoryId,
     topicId,
+    tags: parseTags(profile.defaultTags),
     raw
   });
 
-  return createPost({
+  const post = await createPost({
     baseUrl: profile.baseUrl,
     authMethod: profile.authMethod,
     apiUsername: profile.apiUsername,
@@ -118,4 +113,7 @@ export async function clipTabWithProfileDefaults(tab, profile) {
     userApiClientId: profile.userApiClientId,
     payload
   });
+  // A storage error must never turn a successful post into a failed clip.
+  await rememberClip(profile, url, post.topic_id ?? topicId).catch(() => {});
+  return post;
 }

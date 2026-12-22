@@ -1,14 +1,16 @@
 // SPDX-FileCopyrightText: 2025 Marcus Baw / Koloki Ltd
 // SPDX-License-Identifier: GPL-3.0-only
 
-import { AUTH_METHODS, CLIP_STYLES, DESTINATIONS } from "../shared/constants.js";
+import { CLIP_STYLES, DESTINATIONS, MAX_PAYLOAD_LENGTH } from "../shared/constants.js";
 import { getSettingsState, isProfileConnected, setActiveProfile } from "../shared/settings.js";
-import { buildMarkdown, applyTitleTemplate, normalizeTitle, fallbackTitle } from "../shared/markdown.js";
+import { prepareDraft, withNote } from "./draft.js";
 import { buildPayload, parseTags } from "../shared/payload.js";
-import { createPost, listCategories, listTags } from "../shared/discourse.js";
+import { createPost, getTopicTitle, listCategories, listTags } from "../shared/discourse.js";
+import { positiveId, topicIdFromInput } from "../shared/destination.js";
 import { updateActionIconForProfile } from "../shared/favicon.js";
 import { attachTagAutocomplete } from "../shared/tag-autocomplete.js";
 import { applyTheme } from "../shared/theme.js";
+import { clearRecent, recentClips, rememberClip } from "../shared/recent.js";
 
 // Popup UI entry point: collect page data, build post payload, and send to Discourse.
 const form = document.getElementById("clip-form");
@@ -17,6 +19,7 @@ const categoryField = document.getElementById("category-field");
 const topicField = document.getElementById("topic-field");
 const categoryInput = document.getElementById("categoryId");
 const topicInput = document.getElementById("topicId");
+const topicStatus = document.getElementById("topic-status");
 const tagsField = document.getElementById("tags-field");
 const tagsInput = document.getElementById("tags");
 const tagsDatalist = document.getElementById("tags-list");
@@ -26,6 +29,17 @@ const profileSelect = document.getElementById("profileSelect");
 const popupExtensionVersion = document.getElementById("popupExtensionVersion");
 const connectionRequired = document.getElementById("connection-required");
 const categoryStatus = document.getElementById("category-status");
+const editor = document.getElementById("editor");
+const editorSummary = editor.querySelector("summary");
+const titleInput = document.getElementById("clip-title");
+const noteInput = document.getElementById("note");
+const markdownInput = document.getElementById("markdown");
+const lengthStatus = document.getElementById("length");
+const copyButton = document.getElementById("copy");
+const featured = document.getElementById("featured");
+const recent = document.getElementById("recent");
+const recentTopics = document.getElementById("recent-topics");
+const duplicate = document.getElementById("duplicate");
 
 // Local UI state mirrors settings/profile selection.
 let currentProfile = null;
@@ -38,6 +52,10 @@ let useFaviconForIcon = false;
 let cachedPageInfo = null;
 let categoriesLoadedForProfileId = "";
 let allowHttp = false;
+let busy = false;
+// Keep edits in this popup only, separate for each style. Discard all
+// drafts on a profile switch so a private note cannot follow the user.
+const drafts = new Map();
 
 const resetTagSuggestions = attachTagAutocomplete({
   input: tagsInput,
@@ -47,7 +65,7 @@ const resetTagSuggestions = attachTagAutocomplete({
     if (!isProfileConnected(currentProfile)) {
       throw new Error("Connect a profile to load tag suggestions, or enter tags manually.");
     }
-    if (currentProfile.baseUrl.startsWith("http:") && !allowHttp) {
+    if (/^http:/i.test(currentProfile.baseUrl) && !allowHttp) {
       throw new Error("Enable Allow HTTP in Settings to load tags from this site, or enter tags manually.");
     }
     return listTags({ ...currentProfile, signal });
@@ -71,17 +89,37 @@ function setStatus(message, isError = false) {
 }
 
 function setFormEnabled(enabled) {
-  form.querySelectorAll("input, button, select").forEach((element) => {
+  busy = !enabled;
+  editorSummary.setAttribute("aria-disabled", String(busy));
+  form.querySelectorAll("input, textarea, button, select").forEach((element) => {
     element.disabled = !enabled;
   });
+  submitButton.disabled = !enabled || !isProfileConnected(currentProfile);
 }
 
-function ensureValidId(value, label) {
-  const numeric = Number(value);
-  if (!Number.isInteger(numeric) || numeric <= 0) {
-    throw new Error(`${label} must be a positive number.`);
+let topicRequest;
+let topicTimer;
+function updateTopicTitle() {
+  clearTimeout(topicTimer);
+  topicRequest?.abort();
+  topicStatus.textContent = "";
+  if (topicField.classList.contains("hidden") || !topicInput.value.trim() || !isProfileConnected(currentProfile)) return;
+  const profile = currentProfile;
+  if (/^http:/i.test(profile.baseUrl) && !allowHttp) return;
+  let id;
+  try {
+    id = topicIdFromInput(topicInput.value, profile.baseUrl);
+  } catch (error) {
+    topicStatus.textContent = error.message;
+    return;
   }
-  return numeric;
+  topicRequest = new AbortController();
+  const { signal } = topicRequest;
+  topicStatus.textContent = `Checking topic ${id}…`;
+  topicTimer = setTimeout(async () => {
+    const title = await getTopicTitle(profile, id, signal).catch(() => "");
+    if (!signal.aborted) topicStatus.textContent = title ? `#${id}: ${title}` : `Check topic ${id} on the forum. Title unavailable.`;
+  }, 300);
 }
 
 function setCategoryOptions(categories, selectedId = "") {
@@ -90,6 +128,7 @@ function setCategoryOptions(categories, selectedId = "") {
     const option = document.createElement("option");
     option.value = String(category.id);
     option.textContent = category.name;
+    if (category.allowsFeaturedLink) option.dataset.featured = "true";
     categoryInput.appendChild(option);
   });
   if (selectedId && !categories.some((category) => String(category.id) === String(selectedId))) {
@@ -99,10 +138,39 @@ function setCategoryOptions(categories, selectedId = "") {
     categoryInput.appendChild(option);
   }
   categoryInput.value = selectedId;
+  updateFeatured();
+}
+
+function updateFeatured() {
+  const allowed = categoryInput.selectedOptions[0]?.dataset.featured === "true";
+  document.getElementById("featured-field").classList.toggle("hidden", !allowed);
+  if (!allowed) featured.checked = false;
+}
+
+async function refreshRecent() {
+  const profile = currentProfile;
+  recent.classList.add("hidden");
+  recentTopics.replaceChildren();
+  duplicate.textContent = "";
+  if (!cachedPageInfo || !isProfileConnected(profile) || !chrome.storage.session) return;
+  const history = await recentClips(profile, cachedPageInfo.url).catch(() => null);
+  if (profile !== currentProfile || !history) return;
+  for (const id of history.topics) {
+    const option = document.createElement("option");
+    option.value = String(id);
+    option.label = `Recent topic #${id}`;
+    recentTopics.append(option);
+  }
+  if (history.duplicate) duplicate.textContent = "Already clipped to this profile in this browser session. ";
+  recent.classList.toggle("hidden", !history.duplicate && !history.topics.length);
 }
 
 async function loadCategories() {
   if (!isProfileConnected(currentProfile) || categoriesLoadedForProfileId === currentProfile.id) {
+    return;
+  }
+  if (/^http:/i.test(currentProfile.baseUrl) && !allowHttp) {
+    categoryStatus.textContent = "HTTP is disabled. Use HTTPS or check Settings.";
     return;
   }
 
@@ -110,12 +178,13 @@ async function loadCategories() {
   // profile switch cannot populate the new profile's form with the old
   // site's categories or mark them as loaded for the new profile.
   const requestProfile = currentProfile;
+  categoriesLoadedForProfileId = requestProfile.id;
   categoryInput.disabled = true;
   categoryStatus.textContent = "Loading categories...";
   try {
     const selectedId = categoryInput.value || requestProfile.defaultCategoryId || "";
     const categories = await listCategories(requestProfile);
-    if (currentProfile?.id === requestProfile.id) {
+    if (currentProfile === requestProfile) {
       setCategoryOptions(categories, selectedId);
       categoriesLoadedForProfileId = requestProfile.id;
       categoryStatus.textContent = categories.length
@@ -123,16 +192,20 @@ async function loadCategories() {
         : "No categories are available to this account.";
     }
   } catch (error) {
-    if (currentProfile?.id === requestProfile.id) {
+    if (currentProfile === requestProfile) {
+      categoriesLoadedForProfileId = "";
       categoryStatus.textContent = error.message || "Categories could not be loaded.";
     }
   } finally {
-    categoryInput.disabled = false;
+    if (currentProfile === requestProfile) categoryInput.disabled = busy;
   }
 }
 
 // Swap destination-specific fields based on destination radio.
 function toggleDestinationFields(destination) {
+  featured.checked = false;
+  document.getElementById("title-field").classList.toggle("hidden",
+    !isProfileConnected(currentProfile) || destination !== DESTINATIONS.NEW_TOPIC);
   if (destination === DESTINATIONS.NEW_TOPIC) {
     categoryField.classList.remove("hidden");
     topicField.classList.add("hidden");
@@ -142,6 +215,7 @@ function toggleDestinationFields(destination) {
     topicField.classList.remove("hidden");
     tagsField.classList.add("hidden");
   }
+  updateTopicTitle();
 }
 
 function getSelectedValue(name) {
@@ -172,13 +246,34 @@ async function fetchActiveTabInfo() {
       const selection = window.getSelection ? window.getSelection() : null;
       let selectionText = "";
       let selectionHtml = "";
+      let post = null;
       if (selection && selection.rangeCount > 0) {
         selectionText = selection.toString();
         const container = document.createElement("div");
-        container.appendChild(selection.getRangeAt(0).cloneContents());
+        const range = selection.getRangeAt(0);
+        container.appendChild(range.cloneContents());
         selectionHtml = container.innerHTML;
+        // A post is an explicit extra choice only for a selection inside
+        // one cooked post. Never guess from the first post on the page.
+        const node = range.commonAncestorContainer;
+        const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+        const article = element?.closest("article[data-post-id]");
+        const cooked = article?.querySelector(".cooked");
+        const topicPath = location.pathname.indexOf("/t/");
+        if (selectionText.trim() && cooked?.contains(node) && topicPath >= 0 &&
+            /^\d+$/.test(article.dataset.postId)) {
+          const date = article.querySelector(".post-date [data-time], .post-date time");
+          const timestamp = date?.dataset.time ? Number(date.dataset.time) : Date.parse(date?.dateTime);
+          const author = article.querySelector(".names .username, .names .first")?.textContent.trim();
+          post = {
+            author: author?.replace(/[^\p{L}\p{N}_.-]/gu, ""),
+            date: Number.isFinite(new Date(timestamp).getTime()) ? new Date(timestamp).toISOString().slice(0, 10) : "",
+            url: `${location.origin}${location.pathname.slice(0, topicPath)}/p/${article.dataset.postId}`,
+            html: cooked.innerHTML
+          };
+        }
       }
-      return { title, url, fullText, pageText, fullHtml, pageHtml, selectionText, selectionHtml };
+      return { title, url, fullText, pageText, fullHtml, pageHtml, selectionText, selectionHtml, post };
     }
   });
   if (!injectionResult?.result) {
@@ -194,37 +289,54 @@ async function getActiveTabInfo() {
   return cachedPageInfo;
 }
 
-// Guardrails for required Discourse credentials.
-function validateSettings(settings) {
-  if (!settings.baseUrl) {
-    throw new Error("Missing Discourse Base URL. Update settings first.");
-  }
-
-  if (settings.authMethod === AUTH_METHODS.USER_API) {
-    if (!settings.userApiKey) {
-      throw new Error("Clip To Discourse is not authorized for this profile. Authorize it in Settings first.");
-    }
-    return;
-  }
-
-  if (!settings.apiUsername) {
-    throw new Error("Missing API Username. Update settings first.");
-  }
-  if (!settings.apiKey) {
-    throw new Error("Missing API Key. Update settings first.");
-  }
+function updateLength() {
+  const length = withNote(markdownInput.value, noteInput.value).length;
+  const over = length > MAX_PAYLOAD_LENGTH;
+  lengthStatus.classList.toggle("is-error", over);
+  lengthStatus.textContent = over
+    ? "Posting cuts this to 50,000 characters. Copy Markdown keeps the full text."
+    : `${length.toLocaleString()} characters including your note`;
 }
 
-// Apply profile title template after normalizing the page title.
-function buildTopicTitle({ title }) {
-  const safeTitle = normalizeTitle(title) || fallbackTitle();
-  return applyTitleTemplate(currentProfile.titleTemplate, safeTitle);
+async function currentDraft() {
+  const style = getSelectedValue("clipStyle");
+  if (!drafts.has(style)) {
+    const profile = currentProfile;
+    const draft = await prepareDraft(await getActiveTabInfo(), profile, style);
+    drafts.set(style, draft);
+  }
+  return drafts.get(style);
+}
+
+async function showPreview() {
+  if (!editor.open) return;
+  // A toggle can already be queued when a post or profile switch starts.
+  if (busy) {
+    editor.open = false;
+    return;
+  }
+  const previousFocus = document.activeElement;
+  setFormEnabled(false);
+  setStatus("Preparing preview…");
+  try {
+    const draft = await currentDraft();
+    titleInput.value = draft.title;
+    markdownInput.value = draft.raw;
+    updateLength();
+    setStatus("");
+  } catch (error) {
+    editor.open = false;
+    setStatus(error.message, true);
+  } finally {
+    setFormEnabled(true);
+    if (document.activeElement === document.body) previousFocus?.focus();
+  }
 }
 
 // The action icon is cosmetic; never let it break the clip form.
 async function refreshActionIcon() {
   try {
-    await updateActionIconForProfile(currentProfile, useFaviconForIcon);
+    await updateActionIconForProfile(currentProfile, useFaviconForIcon, allowHttp);
   } catch (error) {
     console.error("Failed to update action icon:", error);
   }
@@ -267,109 +379,46 @@ function applyProfileDefaults(profile) {
   toggleDestinationFields(defaultDestination);
 }
 
-// Build the clip payload and send it to Discourse.
-async function handleSubmit(event) {
-  event.preventDefault();
-  submitButton.disabled = true;
-  setStatus("Clipping...");
-
+async function finishClip(copyOnly) {
+  if (busy) return;
+  setFormEnabled(false);
+  setStatus(copyOnly ? "Copying…" : "Clipping…");
   try {
-    validateSettings(currentProfile);
-
+    const draft = await currentDraft();
+    const raw = withNote(draft.raw, noteInput.value);
+    if (!raw.trim()) throw new Error("Add some Markdown to your clip first.");
+    if (copyOnly) {
+      try {
+        await navigator.clipboard.writeText(raw);
+        setStatus("Markdown copied. Paste it into your editor.");
+      } catch {
+        setStatus("Clipboard unavailable. Open the preview and copy the text manually.", true);
+      }
+      return;
+    }
+    if (!isProfileConnected(currentProfile)) throw new Error("Connect a forum in Settings to post.");
+    if (/^http:/i.test(currentProfile.baseUrl) && !allowHttp) {
+      throw new Error("HTTP is disabled. Use HTTPS or check Settings.");
+    }
     const destination = getSelectedValue("destination");
-    const clipStyle = getSelectedValue("clipStyle");
-    const categoryId = categoryInput.value.trim();
-    const topicId = topicInput.value.trim();
+    const isNew = destination === DESTINATIONS.NEW_TOPIC;
+    if (isNew && !draft.title.trim()) throw new Error("Enter a topic title in the preview.");
+    if (isNew && !categoryInput.value) throw new Error("Choose a category for the new topic.");
+    const categoryId = isNew ? positiveId(categoryInput.value, "Category ID") : undefined;
+    const topicId = destination === DESTINATIONS.APPEND_TOPIC
+      ? topicIdFromInput(topicInput.value, currentProfile.baseUrl) : undefined;
 
-    if (destination === DESTINATIONS.NEW_TOPIC && !categoryId) {
-      throw new Error("Category ID is required for new topics.");
-    }
-    if (destination === DESTINATIONS.APPEND_TOPIC && !topicId) {
-      throw new Error("Topic ID is required for appending.");
-    }
-    if (destination === DESTINATIONS.NEW_TOPIC && categoryId) {
-      ensureValidId(categoryId, "Category ID");
-    }
-    if (destination === DESTINATIONS.APPEND_TOPIC && topicId) {
-      ensureValidId(topicId, "Topic ID");
-    }
-
-    const pageInfo = await getActiveTabInfo();
-    const title = normalizeTitle(pageInfo.title) || fallbackTitle();
-    const url = pageInfo.url;
-
-    // Only run the extraction pipeline the chosen clip style needs, so one
-    // pathological page cannot freeze or fail an unrelated style. Title+URL
-    // never needs it, so shared/extract.js (and its Turndown/Readability
-    // dependencies) are loaded lazily rather than bundled into every popup
-    // open (R50).
-    let excerpt = "";
-    let excerptPlain = "";
-    let fullText = "";
-    let fullTextPlain = "";
-    let selectionText = "";
-    let selectionMarkdown = "";
-
-    if (clipStyle === CLIP_STYLES.EXCERPT) {
-      try {
-        const { buildExcerpt, htmlToMarkdown } = await import("../shared/extract.js");
-        excerptPlain = buildExcerpt(pageInfo.pageText);
-        excerpt = buildExcerpt(htmlToMarkdown(pageInfo.pageHtml));
-      } catch {
-        excerpt = "";
-      }
-    } else if (clipStyle === CLIP_STYLES.FULL_TEXT) {
-      try {
-        const { htmlToMarkdownFullPage, normalizeText } = await import("../shared/extract.js");
-        fullTextPlain = normalizeText(pageInfo.fullText);
-        fullText = normalizeText(
-          htmlToMarkdownFullPage(pageInfo.fullHtml, { baseUrl: url })
-        );
-      } catch {
-        fullText = "";
-      }
-    } else if (clipStyle === CLIP_STYLES.TEXT_SELECTION) {
-      try {
-        const { htmlToMarkdown, normalizeText } = await import("../shared/extract.js");
-        selectionText = normalizeText(pageInfo.selectionText);
-        selectionMarkdown = normalizeText(htmlToMarkdown(pageInfo.selectionHtml)) || selectionText;
-      } catch {
-        // Falls back without shared/extract.js so a processing failure (or,
-        // now that it loads lazily, a chunk-load failure) cannot block the
-        // clip - the raw selection is still usable.
-        selectionText = (pageInfo.selectionText || "").trim();
-        selectionMarkdown = selectionText;
-      }
-    }
-
-    const raw = buildMarkdown({
-      title,
-      url,
-      clipStyle,
-      excerpt,
-      excerptPlain,
-      fullText,
-      fullTextPlain,
-      selectionText,
-      selectionMarkdown,
-      templates: {
-        titleUrl: currentProfile.titleUrlTemplate,
-        excerpt: currentProfile.excerptTemplate,
-        fullText: currentProfile.fullTextTemplate,
-        textSelection: currentProfile.textSelectionTemplate
-      }
-    });
-
-    const topicTitle = destination === DESTINATIONS.NEW_TOPIC ? buildTopicTitle({ title }) : undefined;
-    const tags = destination === DESTINATIONS.NEW_TOPIC ? parseTags(tagsInput.value) : [];
-
+    const sourceUrl = getSelectedValue("clipStyle") === "discourse_post"
+      ? cachedPageInfo.post.url : cachedPageInfo.url;
+    const featureSource = isNew && featured.checked && categoryInput.selectedOptions[0]?.dataset.featured;
     const payload = buildPayload({
       destination,
-      title: topicTitle,
+      title: draft.title.trim(),
       categoryId,
       topicId,
       raw,
-      tags
+      tags: isNew ? parseTags(tagsInput.value) : [],
+      featuredLink: featureSource ? sourceUrl : undefined
     });
 
     const response = await createPost({
@@ -382,7 +431,11 @@ async function handleSubmit(event) {
       payload
     });
 
-    const topicIdResult = response?.topic_id || response?.id;
+    const topicIdResult = response?.topic_id || topicId;
+    if (chrome.storage.session) {
+      await rememberClip(currentProfile, cachedPageInfo.url, topicIdResult).catch(() => {});
+      await refreshRecent();
+    }
     const slug = response?.topic_slug;
     if (topicIdResult && slug) {
       // The slug comes from the server response; build the link with DOM
@@ -400,7 +453,8 @@ async function handleSubmit(event) {
   } catch (error) {
     setStatus(error.message || "Failed to clip.", true);
   } finally {
-    submitButton.disabled = false;
+    setFormEnabled(true);
+    statusEl.scrollIntoView?.({ block: "nearest" });
   }
 }
 
@@ -410,11 +464,19 @@ async function handleProfileChange() {
   if (!selectedId || selectedId === activeProfileId) {
     return;
   }
+  setFormEnabled(false);
   setStatus("Switching profile...");
-  await setActiveProfile(selectedId);
-  await loadSettings();
-  await refreshActionIcon();
-  setStatus("");
+  try {
+    await setActiveProfile(selectedId);
+    await loadSettings();
+    await refreshRecent();
+    void refreshActionIcon();
+    setStatus("");
+  } catch {
+    setStatus("Could not switch profiles. Reopen the popup and try again.", true);
+    return;
+  }
+  setFormEnabled(true);
 }
 
 // Load settings and normalize profile defaults for the UI.
@@ -430,31 +492,38 @@ async function loadSettings() {
   categoryStatus.textContent = "";
   setCategoryOptions([], currentProfile.defaultCategoryId || "");
   resetTagSuggestions();
+  editor.open = false;
+  drafts.clear();
+  noteInput.value = titleInput.value = markdownInput.value = "";
   renderProfiles();
   applyProfileDefaults(currentProfile);
   const connected = isProfileConnected(currentProfile);
   connectionRequired.classList.toggle("hidden", connected);
-  form.classList.toggle("hidden", !connected);
-  return connected;
+  form.classList.remove("hidden");
+  document.getElementById("profile-section").classList.toggle("hidden", !connected && profiles.length === 1);
+  document.getElementById("destination-section").classList.toggle("hidden", !connected);
+  submitButton.classList.toggle("hidden", !connected);
+  copyButton.classList.toggle("primary", !connected);
 }
 
 // Wire up the popup once settings are available.
 async function init() {
   setFormEnabled(false);
+  // <summary> has no native disabled state. Guard activation even while
+  // the first snapshot is loading, before the other listeners are ready.
+  editorSummary.addEventListener("click", (event) => {
+    if (busy) event.preventDefault();
+  });
   setExtensionVersion();
   setStatus("Loading settings...");
-  const connected = await loadSettings();
-  await refreshActionIcon();
-
-  if (!connected) {
-    connectionRequired.querySelector(".connect-button")?.focus();
-    setStatus("");
-    return;
-  }
+  await loadSettings();
+  void refreshActionIcon();
 
   // Check for selected text and show indicator
   try {
     const pageInfo = await getActiveTabInfo();
+    document.getElementById("post-style").classList.toggle("hidden", !pageInfo.post);
+    await refreshRecent();
     if (pageInfo.selectionText && pageInfo.selectionText.trim().length > 0) {
       const selectionIndicator = document.getElementById("selection-indicator");
       const selectionInfo = document.getElementById("selection-info");
@@ -469,18 +538,43 @@ async function init() {
         textSelectionRadio.checked = true;
       }
     }
-  } catch (error) {
-    // Silently fail if we can't get tab info - don't block popup from loading
-    console.error("Failed to check for selection:", error);
+  } catch {
+    // Keep account setup available even on a restricted browser page.
+    setStatus("Open a web page to clip it. The browser blocks access to this tab.", true);
+    return;
   }
 
   form.addEventListener("change", (event) => {
     if (event.target.name === "destination") {
       toggleDestinationFields(event.target.value);
     }
+    if (event.target.name === "clipStyle") showPreview();
   });
 
-  form.addEventListener("submit", handleSubmit);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    finishClip(false);
+  });
+  copyButton.addEventListener("click", () => finishClip(true));
+  editor.addEventListener("toggle", showPreview);
+  editor.addEventListener("input", (event) => {
+    const draft = drafts.get(getSelectedValue("clipStyle"));
+    if (!draft || busy) return;
+    if (event.target === titleInput) draft.title = titleInput.value;
+    if (event.target === markdownInput) draft.raw = markdownInput.value;
+    updateLength();
+  });
+  topicInput.addEventListener("input", updateTopicTitle);
+  categoryInput.addEventListener("change", updateFeatured);
+  document.getElementById("clear-recent").addEventListener("click", async () => {
+    try {
+      await clearRecent(currentProfile);
+      await refreshRecent();
+      setStatus("Recent topics and duplicate reminders cleared for this profile.");
+    } catch {
+      setStatus("Could not clear recent clips. Restart the browser to clear the session.", true);
+    }
+  });
   profileSelect.addEventListener("change", handleProfileChange);
   categoryInput.addEventListener("focus", loadCategories);
   categoryInput.addEventListener("pointerdown", loadCategories);

@@ -1,4 +1,7 @@
 import {
+  rememberClip
+} from "./chunks/chunk-5JPIJ7EY.js";
+import {
   CLIP_STYLES,
   DESTINATIONS,
   applyTitleTemplate,
@@ -9,18 +12,13 @@ import {
   getSettingsState,
   isProfileConnected,
   normalizeTitle,
+  parseTags,
+  positiveId,
   updateActionIconForProfile
-} from "./chunks/chunk-QXNHU4SB.js";
+} from "./chunks/chunk-UQUPL6SO.js";
 import "./chunks/chunk-YLVDSGH3.js";
 
 // shared/clip.js
-function parsePositiveId(value, label) {
-  const numeric = Number(value);
-  if (!Number.isInteger(numeric) || numeric <= 0) {
-    throw new Error(`${label} must be a positive number.`);
-  }
-  return numeric;
-}
 async function fetchTabPageInfo(tabId) {
   const [injectionResult] = await chrome.scripting.executeScript({
     target: { tabId },
@@ -54,12 +52,12 @@ async function clipTabWithProfileDefaults(tab, profile) {
     if (!profile.defaultCategoryId) {
       throw new Error("No default category is set for this profile. Open the popup and set a default category first.");
     }
-    categoryId = parsePositiveId(profile.defaultCategoryId, "Default category ID");
+    categoryId = positiveId(profile.defaultCategoryId, "Default category ID");
   } else if (destination === DESTINATIONS.APPEND_TOPIC) {
     if (!profile.defaultTopicId) {
       throw new Error("No default topic is set for this profile. Open the popup and set a default topic first.");
     }
-    topicId = parsePositiveId(profile.defaultTopicId, "Default topic ID");
+    topicId = positiveId(profile.defaultTopicId, "Default topic ID");
   }
   const pageInfo = await fetchTabPageInfo(tab.id);
   const title = normalizeTitle(pageInfo.title) || fallbackTitle();
@@ -76,9 +74,10 @@ async function clipTabWithProfileDefaults(tab, profile) {
     title: topicTitle,
     categoryId,
     topicId,
+    tags: parseTags(profile.defaultTags),
     raw
   });
-  return createPost({
+  const post = await createPost({
     baseUrl: profile.baseUrl,
     authMethod: profile.authMethod,
     apiUsername: profile.apiUsername,
@@ -87,6 +86,9 @@ async function clipTabWithProfileDefaults(tab, profile) {
     userApiClientId: profile.userApiClientId,
     payload
   });
+  await rememberClip(profile, url, post.topic_id ?? topicId).catch(() => {
+  });
+  return post;
 }
 
 // background.js
@@ -109,11 +111,13 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
     return;
   }
   try {
-    const { activeProfile } = await getSettingsState();
+    const { activeProfile, allowHttp } = await getSettingsState();
+    if (/^http:/i.test(activeProfile.baseUrl) && !allowHttp) {
+      throw new Error("HTTP is disabled. Use HTTPS or check Settings.");
+    }
     await clipTabWithProfileDefaults(tab, activeProfile);
     await showClipResultBadge(tab.id, BADGE_SUCCESS);
-  } catch (error) {
-    console.error("Failed to clip with default settings:", error);
+  } catch {
     await showClipResultBadge(tab.id, BADGE_ERROR);
   }
 });
@@ -132,7 +136,7 @@ async function createContextMenus() {
 }
 async function refreshActionIcon() {
   const state = await getSettingsState();
-  await updateActionIconForProfile(state.activeProfile, state.useFaviconForIcon);
+  await updateActionIconForProfile(state.activeProfile, state.useFaviconForIcon, state.allowHttp);
 }
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (!tab || !tab.id) {

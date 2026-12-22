@@ -62,7 +62,7 @@ function parseTags(value) {
   });
   return tags;
 }
-function buildPayload({ destination, title, categoryId, topicId, raw, tags }) {
+function buildPayload({ destination, title, categoryId, topicId, raw, tags, featuredLink }) {
   const trimmedRaw = truncateRaw(raw);
   const trimmedTitle = truncateTitle(title);
   if (destination === DESTINATIONS.NEW_TOPIC) {
@@ -76,6 +76,13 @@ function buildPayload({ destination, title, categoryId, topicId, raw, tags }) {
     if (Array.isArray(tags) && tags.length > 0) {
       payload.tags = tags;
     }
+    if (featuredLink) {
+      const url = new URL(featuredLink);
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+        throw new Error("Use a public HTTP or HTTPS URL as a featured link.");
+      }
+      payload.featured_link = url.href;
+    }
     return payload;
   }
   if (destination === DESTINATIONS.APPEND_TOPIC) {
@@ -85,6 +92,14 @@ function buildPayload({ destination, title, categoryId, topicId, raw, tags }) {
     };
   }
   throw new Error("Unsupported destination mode.");
+}
+
+// shared/theme.js
+function normalizeTheme(value) {
+  return Object.values(THEMES).includes(value) ? value : THEMES.SYSTEM;
+}
+function applyTheme(value) {
+  document.documentElement.dataset.theme = normalizeTheme(value);
 }
 
 // shared/markdown.js
@@ -216,12 +231,21 @@ function buildMarkdown({
   throw new Error("Unsupported clip style.");
 }
 
-// shared/theme.js
-function normalizeTheme(value) {
-  return Object.values(THEMES).includes(value) ? value : THEMES.SYSTEM;
-}
-function applyTheme(value) {
-  document.documentElement.dataset.theme = normalizeTheme(value);
+// shared/storage-lock.js
+var queues = /* @__PURE__ */ new Map();
+async function withStorageLock(name, task) {
+  if (globalThis.navigator?.locks?.request) {
+    return navigator.locks.request(name, task);
+  }
+  const previous = queues.get(name) ?? Promise.resolve();
+  const run = previous.catch(() => {
+  }).then(task);
+  queues.set(name, run);
+  try {
+    return await run;
+  } finally {
+    if (queues.get(name) === run) queues.delete(name);
+  }
 }
 
 // shared/settings.js
@@ -327,15 +351,8 @@ function createProfile(overrides = {}) {
     id: overrides.id || generateId()
   });
 }
-var PROFILES_LOCK = "clip-to-discourse-profiles";
-var fallbackQueue = Promise.resolve();
 function withProfilesLock(task) {
-  if (typeof navigator !== "undefined" && navigator.locks?.request) {
-    return navigator.locks.request(PROFILES_LOCK, task);
-  }
-  const run = fallbackQueue.then(task, task);
-  fallbackQueue = run.then(() => void 0, () => void 0);
-  return run;
+  return withStorageLock("clip-to-discourse-profiles", task);
 }
 async function readState() {
   const localData = await chrome.storage.local.get(null);
@@ -456,18 +473,43 @@ async function setActiveProfile(profileId) {
     await chrome.storage.local.set({ activeProfileId: profileId });
   });
 }
+async function cacheProfileIcon(profile, dataUrl) {
+  await withProfilesLock(async () => {
+    const { profiles, faviconCache = {} } = await chrome.storage.local.get(["profiles", "faviconCache"]);
+    if (!profiles?.some(({ id, baseUrl }) => id === profile.id && baseUrl === profile.baseUrl)) return;
+    faviconCache[profile.id] = { baseUrl: profile.baseUrl, dataUrl };
+    await chrome.storage.local.set({ faviconCache });
+  });
+}
+async function withoutProfileIcon(profileId) {
+  const { faviconCache = {} } = await chrome.storage.local.get("faviconCache");
+  delete faviconCache[profileId];
+  return faviconCache;
+}
 async function writeProfileUpdate(state, profileId, partial) {
+  const changedForum = Object.hasOwn(partial, "baseUrl") && normalizeBaseUrl(partial.baseUrl) !== state.profiles.find(({ id }) => id === profileId).baseUrl;
   const updatedProfiles = state.profiles.map((profile) => {
     if (profile.id !== profileId) {
       return profile;
     }
     return normalizeProfile({
       ...profile,
+      ...changedForum ? {
+        apiUsername: "",
+        apiKey: "",
+        userApiKey: "",
+        userApiClientId: "",
+        defaultCategoryId: "",
+        defaultTopicId: "",
+        defaultTags: ""
+      } : {},
       ...partial,
       id: profile.id
     });
   });
-  await chrome.storage.local.set({ profiles: updatedProfiles });
+  const updates = { profiles: updatedProfiles };
+  if (changedForum) updates.faviconCache = await withoutProfileIcon(profileId);
+  await chrome.storage.local.set(updates);
 }
 async function saveProfile(profileId, partial) {
   await withProfilesLock(async () => {
@@ -512,11 +554,56 @@ async function deleteProfile(profileId) {
     }
     const profiles = state.profiles.filter((profile) => profile.id !== profileId);
     const activeProfileId = profiles.some((profile) => profile.id === state.activeProfileId) ? state.activeProfileId : profiles[0].id;
-    await chrome.storage.local.set({ profiles, activeProfileId });
+    const faviconCache = await withoutProfileIcon(profileId);
+    await chrome.storage.local.set({ profiles, activeProfileId, faviconCache });
   });
 }
 
+// shared/destination.js
+function positiveId(value, label) {
+  const text = String(value).trim();
+  const id = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(id) || id < 1) {
+    throw new Error(`${label} must be a positive number.`);
+  }
+  return id;
+}
+function topicIdFromInput(value, baseUrl) {
+  const text = value.trim();
+  if (/^\d+$/.test(text)) return positiveId(text, "Topic ID");
+  const invalid = "Enter a topic ID or paste a Discourse topic link.";
+  if (!/^https?:\/\//i.test(text) || /[\s\\]/.test(text)) throw new Error(invalid);
+  let link;
+  let site;
+  try {
+    link = new URL(text);
+    site = new URL(baseUrl);
+  } catch {
+    throw new Error(invalid);
+  }
+  const basePath = site.pathname.replace(/\/+$/, "");
+  const prefix = `${basePath}/t/`;
+  if (link.origin !== site.origin || link.username || link.password || !link.pathname.startsWith(prefix)) {
+    throw new Error(`Use a topic link from ${site.host}${basePath} or switch profiles.`);
+  }
+  const path = link.pathname.slice(prefix.length).replace(/\/$/, "");
+  const match = path.match(/^(\d+)(?:\/\d+)?$/) || path.match(/^[^/]+\/(\d+)(?:\/\d+)?$/);
+  if (!match) throw new Error(invalid);
+  return positiveId(match[1], "Topic ID");
+}
+
 // shared/discourse.js
+async function getTopicTitle(profile, topicId, signal) {
+  const id = positiveId(topicId, "Topic ID");
+  const response = await fetch(`${profile.baseUrl}/t/${id}.json`, {
+    headers: buildAuthHeaders(profile),
+    redirect: "error",
+    signal
+  });
+  if (!response.ok) return "";
+  const topic = await response.json();
+  return topic?.id === id && typeof topic.title === "string" ? topic.title : "";
+}
 function buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId }) {
   const effectiveAuthMethod = authMethod || (userApiKey ? AUTH_METHODS.USER_API : AUTH_METHODS.ADMIN_API_KEY);
   if (effectiveAuthMethod === AUTH_METHODS.USER_API) {
@@ -596,6 +683,7 @@ async function createPost({
 }) {
   const response = await fetch(`${baseUrl}/posts.json`, {
     method: "POST",
+    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -622,6 +710,7 @@ async function testConnection({
 }) {
   const response = await fetch(`${baseUrl}/session/current.json`, {
     method: "GET",
+    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -650,6 +739,7 @@ async function listCategories({
 }) {
   const response = await fetch(`${baseUrl}/site.json`, {
     method: "GET",
+    redirect: "error",
     headers: {
       "Accept": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -665,8 +755,10 @@ async function listCategories({
     throw new Error("Discourse returned an unexpected category response. The site may need to be updated.");
   }
   const namesById = new Map(categories.map((category) => [category.id, category.name]));
+  const featured = new Set(Array.isArray(data.topic_featured_link_allowed_category_ids) ? data.topic_featured_link_allowed_category_ids : []);
   return categories.filter((category) => Number.isInteger(category.id) && category.name).map((category) => ({
     id: category.id,
+    ...featured.has(category.id) ? { allowsFeaturedLink: true } : {},
     name: category.parent_category_id && namesById.has(category.parent_category_id) ? `${namesById.get(category.parent_category_id)} / ${category.name}` : category.name
   })).sort((left, right) => left.name.localeCompare(right.name));
 }
@@ -718,7 +810,7 @@ async function listTags({
 async function checkUserApiVersion({ baseUrl }) {
   let response;
   try {
-    response = await fetch(`${baseUrl}/user-api-key/new`, { method: "HEAD" });
+    response = await fetch(`${baseUrl}/user-api-key/new`, { method: "HEAD", redirect: "error" });
   } catch (error) {
     throw new Error(`Could not reach ${baseUrl}: ${error.message}`, { cause: error });
   }
@@ -747,6 +839,7 @@ async function createUserApiDeviceRequest({
 }) {
   const response = await fetch(`${baseUrl}/user-api-key/device.json`, {
     method: "POST",
+    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       application_name: applicationName,
@@ -771,6 +864,7 @@ async function createUserApiDeviceRequest({
 async function pollUserApiDeviceRequest({ baseUrl, deviceCode }) {
   const response = await fetch(`${baseUrl}/user-api-key/device/poll.json`, {
     method: "POST",
+    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ device_code: deviceCode })
   });
@@ -797,6 +891,7 @@ async function revokeUserApiKey({ baseUrl, userApiKey, userApiClientId }) {
   }
   const response = await fetch(`${baseUrl}/user-api-key/revoke`, {
     method: "POST",
+    redirect: "error",
     headers
   });
   if (!response.ok) {
@@ -853,38 +948,21 @@ async function dataUrlToImageDataMap(dataUrl) {
   const blob = await response.blob();
   return blobToImageDataMap(blob);
 }
-function createFallbackImageDataMap(isConnected = true) {
-  const imageDataMap = {};
-  ICON_SIZES.forEach((size) => {
-    const canvas = createCanvas(size);
-    const ctx = getCanvasContext(canvas);
-    ctx.fillStyle = isConnected ? "#577188" : "#8c959f";
-    ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = `${Math.floor(size * 0.7)}px Lato, Arial, sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("C", size / 2, size / 2 + 1);
-    imageDataMap[size] = ctx.getImageData(0, 0, size, size);
-  });
-  return imageDataMap;
+function restoreDefaultIcon() {
+  const icons = chrome.runtime.getManifest().action.default_icon;
+  const path = Object.fromEntries(Object.entries(icons).map(([size, file]) => [size, `/${file}`]));
+  return chrome.action.setIcon({ path });
 }
-async function getCachedDataUrl(profileId) {
+async function getCachedDataUrl(profile) {
   const data = await chrome.storage.local.get(CACHE_KEY);
-  const cache = data[CACHE_KEY] || {};
-  return cache[profileId];
-}
-async function setCachedDataUrl(profileId, dataUrl) {
-  const data = await chrome.storage.local.get(CACHE_KEY);
-  const cache = data[CACHE_KEY] || {};
-  cache[profileId] = dataUrl;
-  await chrome.storage.local.set({ [CACHE_KEY]: cache });
+  const entry = data[CACHE_KEY]?.[profile.id];
+  return entry?.baseUrl === profile.baseUrl ? entry.dataUrl : void 0;
 }
 async function fetchFaviconBlob(baseUrl) {
   const normalized = baseUrl.replace(/\/+$/, "");
   const faviconUrl = `${normalized}/favicon.ico`;
   try {
-    const response = await fetch(faviconUrl);
+    const response = await fetch(faviconUrl, { redirect: "error" });
     if (response.ok && isDecodableImageType(response.headers.get("content-type"))) {
       const blob = await response.blob();
       if (isUsableImageBlob(blob)) {
@@ -894,7 +972,7 @@ async function fetchFaviconBlob(baseUrl) {
   } catch {
   }
   try {
-    const response = await fetch(normalized);
+    const response = await fetch(normalized, { redirect: "error" });
     if (!response.ok) return null;
     const html = await response.text();
     const match = html.match(/<link[^>]*rel=["'][^"']*\bicon\b[^"']*["'][^>]*>/i);
@@ -902,8 +980,9 @@ async function fetchFaviconBlob(baseUrl) {
     const hrefMatch = match[0].match(/href=["']([^"']+)["']/i);
     if (!hrefMatch) return null;
     const href = hrefMatch[1];
-    const iconUrl = new URL(href, normalized).toString();
-    const iconResponse = await fetch(iconUrl);
+    const iconUrl = new URL(href, `${normalized}/`);
+    if (iconUrl.origin !== new URL(normalized).origin) return null;
+    const iconResponse = await fetch(iconUrl, { redirect: "error" });
     if (!iconResponse.ok) return null;
     if (!isDecodableImageType(iconResponse.headers.get("content-type"))) return null;
     const iconBlob = await iconResponse.blob();
@@ -923,22 +1002,17 @@ async function blobToDataUrl(blob) {
   const mimeType = blob.type || "image/png";
   return `data:${mimeType};base64,${base64}`;
 }
-async function updateActionIconForProfile(profile, useFavicon) {
+async function updateActionIconForProfile(profile, useFavicon, allowHttp = false) {
   if (!isProfileConnected(profile)) {
-    await chrome.action.setIcon({ imageData: createFallbackImageDataMap(false) });
-    await chrome.action.setTitle({ title: "Clip To Discourse - connection required" });
+    await restoreDefaultIcon();
+    await chrome.action.setTitle({ title: "Clip To Discourse - copy Markdown or connect a forum" });
     return;
   }
   await chrome.action.setTitle({ title: "Clip To Discourse" });
-  if (!useFavicon) {
-    await chrome.action.setIcon({ imageData: createFallbackImageDataMap() });
-    return;
+  if (!useFavicon || /^http:/i.test(profile.baseUrl) && !allowHttp) {
+    return restoreDefaultIcon();
   }
-  if (!profile?.baseUrl) {
-    await chrome.action.setIcon({ imageData: createFallbackImageDataMap() });
-    return;
-  }
-  const cachedDataUrl = await getCachedDataUrl(profile.id);
+  const cachedDataUrl = await getCachedDataUrl(profile);
   if (cachedDataUrl) {
     try {
       const imageData2 = await dataUrlToImageDataMap(cachedDataUrl);
@@ -949,31 +1023,31 @@ async function updateActionIconForProfile(profile, useFavicon) {
   }
   const blob = await fetchFaviconBlob(profile.baseUrl);
   if (!blob) {
-    await chrome.action.setIcon({ imageData: createFallbackImageDataMap() });
-    return;
+    return restoreDefaultIcon();
   }
   let imageData;
   try {
     imageData = await blobToImageDataMap(blob);
   } catch {
-    await chrome.action.setIcon({ imageData: createFallbackImageDataMap() });
-    return;
+    return restoreDefaultIcon();
   }
   await chrome.action.setIcon({ imageData });
   const dataUrl = await blobToDataUrl(blob);
-  await setCachedDataUrl(profile.id, dataUrl);
+  await cacheProfileIcon(profile, dataUrl);
 }
 
 export {
   CLIP_STYLES,
   DESTINATIONS,
   AUTH_METHODS,
+  MAX_PAYLOAD_LENGTH,
   parseTags,
   buildPayload,
   normalizeTitle,
   fallbackTitle,
   applyTitleTemplate,
   buildMarkdown,
+  withStorageLock,
   applyTheme,
   isProfileConnected,
   getSettingsState,
@@ -983,6 +1057,9 @@ export {
   addProfile,
   duplicateProfile,
   deleteProfile,
+  positiveId,
+  topicIdFromInput,
+  getTopicTitle,
   createPost,
   testConnection,
   listCategories,

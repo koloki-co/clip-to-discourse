@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Marcus Baw / Koloki Ltd
+# SPDX-License-Identifier: GPL-3.0-only
+
+site_name: Clip To Discourse
+site_description: Copy a web page as Markdown or save it to a Discourse forum as a topic or reply.
+site_author: Koloki Ltd
+site_url: https://clip.koloki.co/
+repo_url: https://github.com/koloki-co/clip-to-discourse-chromium-extension
+repo_name: koloki-co/clip-to-discourse-chromium-extension
+edit_uri: edit/main/docs/
+copyright: Copyright Marcus Baw / Koloki Ltd
+theme:
+  variant: modern
+  font: false
+  logo: images/clip-to-discourse-logo-128.png
+  favicon: images/clip-to-discourse-logo-128.png
+extra_css:
+  - stylesheets/extra.css
+nav:
+  - Your first clip: README.md
+  - Clipping recipes: recipes.md
+  - Help with clipping: help.md
+  - Privacy: privacy.md
+  - Development:
+      - Architecture: development/architecture.md
+      - Adding a clip style: development/extending-clip-styles.md
+      - Troubleshooting: development/troubleshooting.md
+      - Browser distribution: development/distribution.md
+      - Releasing: development/releasing.md
+      - Language choice: development/typescript-migration-decision.md

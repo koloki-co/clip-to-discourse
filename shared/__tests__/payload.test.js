@@ -37,9 +37,18 @@ describe("payload", () => {
     });
   });
 
+  it("accepts only web links without embedded credentials as featured links", () => {
+    const topic = { destination: DESTINATIONS.NEW_TOPIC, raw: "Content", title: "Test" };
+    expect(buildPayload({ ...topic, featuredLink: "https://example.com" }).featured_link).toBe("https://example.com/");
+    for (const featuredLink of ["data:text/plain,hi", "https://user@example.com"]) {
+      expect(() => buildPayload({ ...topic, featuredLink })).toThrow();
+    }
+  });
+
   it("builds a reply payload", () => {
     const payload = buildPayload({
       destination: DESTINATIONS.APPEND_TOPIC,
+      featuredLink: "https://example.com",
       topicId: "42",
       raw: "Reply"
     });

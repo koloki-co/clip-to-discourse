@@ -7,7 +7,7 @@ Thanks for helping improve Clip to Discourse! This guide covers local setup, tes
 
 ## Prerequisites
 
-- Node.js 20+ and npm.
+- Node.js 22.12+ and npm, plus `zip` and `unzip`.
 - Playwright Chromium, installed once with `npx playwright install chromium`.
 
 ## Local setup
@@ -18,12 +18,21 @@ Thanks for helping improve Clip to Discourse! This guide covers local setup, tes
 - Run core-logic coverage thresholds: `npm run test:coverage`
 - Run the complete build: `s/build`
 - Package for the Chrome Web Store: `npm run package`
+- After editing [the Rim logo](assets/images/clip-to-discourse-rim.svg), run `s/export-icons` with `rsvg-convert` installed.
+- Rebuild the store screenshots: `npm run screenshots`
+- [Additional browser builds and checks](docs/development/distribution.md)
 
 ## Extension development
 
 1. Open `chrome://extensions` and enable Developer mode.
 2. Click "Load unpacked" and select this repository folder.
-3. Make changes, then click "Reload" for the extension.
+3. Run `npm run dev` to rebuild on changes, then click "Reload" for the extension.
+
+## User guide
+
+Install `requirements.txt` in a Python 3.11+ virtual environment. Run `s/docs` to preview on the first available localhost port from 8000 to 8030. Run `s/check-docs-nav` and `zensical build --clean --strict` before committing documentation changes. With uv, use `uv run --no-project --with-requirements requirements.txt s/docs`.
+
+Only enable publishing after approval. In GitHub Pages, select GitHub Actions as the source and configure `clip.koloki.co`. Verify domain ownership, point its CNAME at `koloki-co.github.io`, enable HTTPS and set the repository variable `CLIP_DOCS_ENABLED` to `true`. Dispatch the User guide workflow on `main`. Verify the guide, screenshots, policy and sitemap over HTTPS before updating public links.
 
 ## Browser Extension Tests
 

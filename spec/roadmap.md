@@ -5,17 +5,27 @@
 
 This roadmap lists outstanding features and improvements for the extension. Completed work is recorded in [CHANGELOG.md](../CHANGELOG.md) and Git history, and is removed from this file once shipped rather than left checked off.
 
-Legend: [ ] not started. Every item has a stable `Rxx` code; do not renumber or reuse codes. The next free code is R75.
+Legend: [ ] not started, [~] in progress. Every item has a stable `Rxx` code; do not renumber or reuse codes. The next free code is R90.
 
 ---
 
-## Active Development
+## Next priority: first clip and relaunch
+
+Work in this order. Prepare public changes locally and get Marcus's approval before publishing, submitting to a store, changing repository settings or posting announcements.
+
+- [~] **R75 - Refresh the Chrome Web Store listing**. [Copy and three 1280 × 800 screenshots](../chrome-web-store-listing.md) are ready with the new icon. Regenerate the screenshots with the release version. Replace the old privacy link, submit with approval and check the published listing.
+- [~] **R82 - Prepare and verify a release**. Fresh-profile checks, the native toolbar check in Brave and Chromium and the minor release dry run passed. Complete R06, check User API approval on a test forum, approve the release, then verify the installed version after publication.
+- [~] **R83 - Relaunch**. GitHub topics and description are updated. When the new features reach the store, link the install page from Koloki and the notebook article, then show a worked clip on the existing [Meta topic](https://meta.discourse.org/t/392335), the blog and Koloki channels.
+- [~] **R84 - Verify Chromium distribution**. Fresh-profile tests pass in Brave, Edge and Opera. A separate Vivaldi smoke test posted a link. Check native installation and complete Vivaldi QA. Review the [Edge submission and Opera decision](../docs/development/distribution.md) before publication. Revisit Safari if demand justifies a separate app distribution.
+- [~] **R89 - Publish the user guide**. Pages and DNS are configured for `clip.koloki.co`. [Deploy the guide](../CONTRIBUTING.md#user-guide) from `main` and verify HTTPS, the sitemap and links from the store and repository.
+
+## Active development
 
 ### v1.0 Release Readiness
 
 Gate items that must close before bumping to `1.0.0`.
 
-- [ ] **R06 - Verify the Chrome Web Store Privacy practices form** against the released manifest and actual data handling. Review the [permission justifications](../privacy-permission-justification.md), then confirm or update the saved form in the Developer Dashboard.
+- [~] **R06 - Verify the Chrome Web Store Privacy practices form**. Compare the saved Dashboard answers with the [disclosure checklist](../privacy-permission-justification.md), [policy](../docs/privacy.md), release manifest and [Google's requirements](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq). Confirm or update them before submission.
 
 ### Security And Privacy
 
@@ -33,20 +43,13 @@ Gate items that must close before bumping to `1.0.0`.
 ### Platform Expansion
 
 #### Firefox Support
-- [ ] **R37 - Verify Firefox Manifest V3 API compatibility** for `scripting.executeScript`, `action.openPopup`, `storage.sync`, and the `identity` redirect flow for older Discourse sites. Test optional host access separately in R40.
-- [ ] **R38 - Add Firefox-specific manifest settings** for the [background event page](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/background#cross-browser_manifest_v3_background_scripts), extension ID, minimum Firefox version and [required data collection declaration](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/browser_specific_settings#data_collection_permissions).
-- [ ] **R39 - Decide whether to retain `chrome.*` or adopt `browser.*` with a polyfill**
-- [ ] **R40 - Verify the optional host permissions flow on Firefox**
-- [ ] **R41 - Add a Firefox build target using `web-ext build`**
-- [ ] **R42 - Document AMO signing and upload**
-- [ ] **R43 - Run full functional QA on Firefox**
+- [~] **R43 - Run full functional QA on Firefox** before submitting to AMO. [Initial checks](../docs/development/distribution.md#firefox-desktop-preview) cover both authorisation flows, native host permission, context-menu clipping, shortcuts, clipboard writes and replies. Check account-free pasting, profiles, tags and the bundled Readability warnings. Verify the declared minimum version and data consent on a clean install.
 
 ---
 
 ## Technical Debt And Maintenance
 
 ### Code Quality
-- [ ] **R45 - Share destination ID validation between clipping paths**. The popup and keyboard shortcut currently parse category and topic IDs separately. Cover missing and invalid IDs for both new topics and replies with focused tests.
 - [ ] **R46 - Make connection errors consistent across the popup and Settings**. HTTP responses already use the shared Discourse error formatter; give network failures and unreadable responses actionable messages too.
 
 ### Performance

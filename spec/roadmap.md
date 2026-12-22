@@ -5,17 +5,40 @@
 
 This roadmap lists outstanding features and improvements for the extension. Completed work is recorded in [CHANGELOG.md](../CHANGELOG.md) and Git history, and is removed from this file once shipped rather than left checked off.
 
-Legend: [ ] not started. Every item has a stable `Rxx` code; do not renumber or reuse codes. The next free code is R75.
+Legend: [ ] not started, [~] in progress. Every item has a stable `Rxx` code; do not renumber or reuse codes. The next free code is R90.
 
 ---
 
-## Active Development
+## Next priority: first clip and relaunch
+
+Work in this order. Prepare public changes locally and get Marcus's approval before publishing, submitting to a store, changing repository settings or posting announcements.
+
+- [ ] **R75 - Refresh the Chrome Web Store listing**. Show a real selection, the resulting Markdown and User API setup. Generate distinct store-sized screenshots and check the published description, privacy URL and support links.
+- [ ] **R76 - Accept topic links in the popup and Settings**. Keep numeric IDs, validate the forum and show the destination title when available. Include links to individual replies.
+- [ ] **R77 - Add a note and edit the topic title** for a single clip without changing the profile's templates.
+- [ ] **R78 - Preview and edit the Markdown** before sending. Show truncation and keep the fast posting path.
+- [ ] **R79 - Copy Markdown without a connection**. Allow all clip styles before account setup and keep copied content on the device.
+- [ ] **R80 - Reduce the release archive**. Package runtime assets only, use a smaller logo and check the resulting size and contents.
+- [ ] **R81 - Write the first-clip guide**. Lead the README with installation and a worked example. Cover keyboard shortcuts, tags, account requirements, troubleshooting, reading lists, research and shared excerpts. Prepare a user guide for `clip.koloki.co`.
+- [ ] **R82 - Prepare and verify a release**. Include profile tag defaults, suggestions and lazy extraction. Check R06, run a clean profile test, review release notes and verify the version available after publication.
+- [ ] **R83 - Relaunch**. Correct GitHub topics and description, link the install page from Koloki and the notebook article, and share a short demonstration on the existing [Meta topic](https://meta.discourse.org/t/392335), the blog and Koloki channels.
+- [~] **R84 - Verify Chromium distribution**. Marcus confirms Brave works in daily use. Test Edge, Vivaldi and Opera with fresh profiles. Document verified install routes, prepare Edge Add-ons submission and assess the Opera catalogue. Follow with Firefox (R37-R43). Revisit Safari if demand justifies a separate app distribution.
+
+### After the first clip
+
+- [ ] **R85 - Offer a featured link** on new topics where the category permits it, as [requested on Meta](https://meta.discourse.org/t/392335/3).
+- [ ] **R86 - Offer recent reply destinations** scoped to the chosen account, with a way to clear them.
+- [ ] **R87 - Warn about duplicate clips** on the same forum without sending browsing history to a search service or preventing deliberate repeats.
+- [ ] **R88 - Clip an individual Discourse post** with its author, date, permalink and formatted text.
+- [ ] **R89 - Publish the user guide** on GitHub Pages with HTTPS and verify links from the store and repository.
+
+## Active development
 
 ### v1.0 Release Readiness
 
 Gate items that must close before bumping to `1.0.0`.
 
-- [ ] **R06 - Verify the Chrome Web Store Privacy practices form** against the released manifest and actual data handling. Review the [permission justifications](../privacy-permission-justification.md), then confirm or update the saved form in the Developer Dashboard.
+- [ ] **R06 - Verify the Chrome Web Store Privacy practices form** against the released manifest and actual data handling. Check local credential storage, HTTP opt-in, clipboard use and [Google's current requirements](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq). Review the [permission justifications](../privacy-permission-justification.md), then confirm or update the saved form in the Developer Dashboard.
 
 ### Security And Privacy
 

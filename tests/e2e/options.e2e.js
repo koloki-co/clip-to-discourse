@@ -237,7 +237,8 @@ test("caches the destination favicon when the toolbar setting is enabled", async
   });
 
   await page.goto(extension.optionsUrl);
-  await page.getByRole("checkbox", { name: "Use destination site favicon for the toolbar icon" }).check();
+  const useFavicon = page.getByRole("checkbox", { name: "Use destination site favicon for the toolbar icon" });
+  await useFavicon.check();
   await page.getByRole("button", { name: "Save Settings" }).click();
   await expect(page.getByRole("status").last()).toContainText("Settings saved");
   await expect.poll(async () => {
@@ -247,4 +248,9 @@ test("caches the destination favicon when the toolbar setting is enabled", async
 
   expect(mockDiscourse.requests.some((request) => request.path === "/favicon.ico")).toBe(true);
   expect(await extension.getActionTitle()).toBe("Clip To Discourse");
+
+  await useFavicon.uncheck();
+  await page.getByRole("button", { name: "Save Settings" }).click();
+  await expect.poll(async () => (await extension.getStorage()).useFaviconForIcon).toBe(false);
+  await expect(page.getByRole("status").last()).toContainText("Settings saved");
 });

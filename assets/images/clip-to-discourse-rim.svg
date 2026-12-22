@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Clip To Discourse: rim variant, orange paperclip on a torn notebook page</title>
+  <path id="bubble" fill="#263b42" stroke="#388aa0" stroke-width="4" d="M3 33a29 29 0 1 1 29 29H3Z"/>
+  <g transform="rotate(-13 32 32)">
+    <path id="paper" fill="#fff5dc" d="M12 13H53V43L41 55H12V48h4a2.5 2.5 0 0 0 0-5h-4V36h4a2.5 2.5 0 0 0 0-5h-4V24h4a2.5 2.5 0 0 0 0-5h-4Z"/>
+    <path id="fold" fill="#d5bb8a" d="M41 55V43H53Z"/>
+    <path id="clip" fill="none" stroke="#e95119" stroke-width="4.5" stroke-linecap="round"
+      d="M24 11a9 8 0 0 1 18 0V34a8.5 8.5 0 0 1-17 0V22a4.25 4.25 0 0 1 8.5 0V32"/>
+  </g>
+</svg>

@@ -70,22 +70,11 @@ async function dataUrlToImageDataMap(dataUrl) {
   return blobToImageDataMap(blob);
 }
 
-// Build a simple fallback icon when no favicon is available.
-function createFallbackImageDataMap(isConnected = true) {
-  const imageDataMap = {};
-  ICON_SIZES.forEach((size) => {
-    const canvas = createCanvas(size);
-    const ctx = getCanvasContext(canvas);
-    ctx.fillStyle = isConnected ? "#577188" : "#8c959f";
-    ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = `${Math.floor(size * 0.7)}px Lato, Arial, sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("C", size / 2, size / 2 + 1);
-    imageDataMap[size] = ctx.getImageData(0, 0, size, size);
-  });
-  return imageDataMap;
+function restoreDefaultIcon() {
+  // Resolve from the extension root even when called from a nested page.
+  const icons = chrome.runtime.getManifest().action.default_icon;
+  const path = Object.fromEntries(Object.entries(icons).map(([size, file]) => [size, `/${file}`]));
+  return chrome.action.setIcon({ path });
 }
 
 // Cache favicon data URLs locally to avoid re-fetching.
@@ -151,13 +140,9 @@ async function blobToDataUrl(blob) {
 }
 
 /**
- * Update the extension's toolbar icon and title to reflect a profile's
- * connection and favicon state: a grey fallback icon with a copy hint
- * when disconnected, a fetched-and-cached site favicon
- * when `useFavicon` is true and one loads successfully, otherwise the
- * default connected fallback icon. Favicon fetches are cached per profile
- * id in `chrome.storage.local`; a fetch or decode failure silently
- * degrades to the fallback icon rather than throwing.
+ * Use the extension logo unless the user opts into a connected forum's
+ * favicon and it loads successfully. Cache favicons per profile and forum
+ * in `chrome.storage.local`. The title explains how to copy without a forum.
  * @param {object} profile - A profile as returned by `getSettingsState` in `shared/settings.js`.
  * @param {boolean} useFavicon - Whether to attempt using the site's favicon (the `useFaviconForIcon` global setting).
  * @param {boolean} allowHttp - Explicit opt-in for plaintext connections.
@@ -165,20 +150,14 @@ async function blobToDataUrl(blob) {
  */
 export async function updateActionIconForProfile(profile, useFavicon, allowHttp = false) {
   if (!isProfileConnected(profile)) {
-    await chrome.action.setIcon({ imageData: createFallbackImageDataMap(false) });
+    await restoreDefaultIcon();
     await chrome.action.setTitle({ title: "Clip To Discourse - copy Markdown or connect a forum" });
     return;
   }
 
   await chrome.action.setTitle({ title: "Clip To Discourse" });
   if (!useFavicon || (/^http:/i.test(profile.baseUrl) && !allowHttp)) {
-    await chrome.action.setIcon({ imageData: createFallbackImageDataMap() });
-    return;
-  }
-
-  if (!profile?.baseUrl) {
-    await chrome.action.setIcon({ imageData: createFallbackImageDataMap() });
-    return;
+    return restoreDefaultIcon();
   }
 
   const cachedDataUrl = await getCachedDataUrl(profile);
@@ -194,8 +173,7 @@ export async function updateActionIconForProfile(profile, useFavicon, allowHttp 
 
   const blob = await fetchFaviconBlob(profile.baseUrl);
   if (!blob) {
-    await chrome.action.setIcon({ imageData: createFallbackImageDataMap() });
-    return;
+    return restoreDefaultIcon();
   }
 
   // A served content-type can still misdescribe the bytes, so a decode
@@ -206,8 +184,7 @@ export async function updateActionIconForProfile(profile, useFavicon, allowHttp 
   try {
     imageData = await blobToImageDataMap(blob);
   } catch {
-    await chrome.action.setIcon({ imageData: createFallbackImageDataMap() });
-    return;
+    return restoreDefaultIcon();
   }
 
   await chrome.action.setIcon({ imageData });

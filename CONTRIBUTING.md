@@ -18,6 +18,7 @@ Thanks for helping improve Clip to Discourse! This guide covers local setup, tes
 - Run core-logic coverage thresholds: `npm run test:coverage`
 - Run the complete build: `s/build`
 - Package for the Chrome Web Store: `npm run package`
+- After editing [the Rim logo](assets/images/clip-to-discourse-rim.svg), run `s/export-icons` with `rsvg-convert` installed.
 - Rebuild the store screenshots: `npm run screenshots`
 - [Additional browser builds and checks](docs/development/distribution.md)
 

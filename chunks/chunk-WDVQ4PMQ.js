@@ -1,6 +1,6 @@
 import {
   AUTH_METHODS
-} from "./chunk-37YLC7IY.js";
+} from "./chunk-NRPPFDXC.js";
 
 // shared/recent.js
 async function fingerprint(value) {

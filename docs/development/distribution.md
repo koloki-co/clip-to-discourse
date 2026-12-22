@@ -16,6 +16,8 @@ CLIP_TEST_BROWSER=/path/to/browser npx playwright test
 
 On 22 December 2026 the development build passed all 17 tests in Chromium, Brave 159.1.101.66, Edge 159.0.4402.72 and Opera 142.0.6098.63 on Linux. The suite covers copying, editing, User API device approval, posting with dummy credentials, profiles, tags and themes. Marcus also uses the released extension daily in Brave. The tests pregrant the loopback host in the temporary copy. Check store installation, permission prompts and approval on a test forum separately before announcing support.
 
+In a separate check with temporary profiles on a virtual display, the pinned Chromium and Brave toolbar icons showed the extension logo before connection. Turning on the forum favicon in Settings showed the fixture's icon. Turning it off restored the original 16 × 16 pixels in both browsers.
+
 Vivaldi 8.3.4191.64 timed out before Playwright could establish a browser context. A separate headless smoke test used a temporary profile, an instrumented copy of the extension and a loopback host grant. Its popup captured the test page title and URL, posted them to the expected category and showed **Clipped successfully**. The full suite and native installation still need checking.
 
 ## Microsoft Edge Add-ons

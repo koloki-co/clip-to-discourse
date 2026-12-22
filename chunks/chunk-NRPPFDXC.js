@@ -938,21 +938,10 @@ async function dataUrlToImageDataMap(dataUrl) {
   const blob = await response.blob();
   return blobToImageDataMap(blob);
 }
-function createFallbackImageDataMap(isConnected = true) {
-  const imageDataMap = {};
-  ICON_SIZES.forEach((size) => {
-    const canvas = createCanvas(size);
-    const ctx = getCanvasContext(canvas);
-    ctx.fillStyle = isConnected ? "#577188" : "#8c959f";
-    ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = `${Math.floor(size * 0.7)}px Lato, Arial, sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("C", size / 2, size / 2 + 1);
-    imageDataMap[size] = ctx.getImageData(0, 0, size, size);
-  });
-  return imageDataMap;
+function restoreDefaultIcon() {
+  const icons = chrome.runtime.getManifest().action.default_icon;
+  const path = Object.fromEntries(Object.entries(icons).map(([size, file]) => [size, `/${file}`]));
+  return chrome.action.setIcon({ path });
 }
 async function getCachedDataUrl(profile) {
   const data = await chrome.storage.local.get(CACHE_KEY);
@@ -1005,18 +994,13 @@ async function blobToDataUrl(blob) {
 }
 async function updateActionIconForProfile(profile, useFavicon, allowHttp = false) {
   if (!isProfileConnected(profile)) {
-    await chrome.action.setIcon({ imageData: createFallbackImageDataMap(false) });
+    await restoreDefaultIcon();
     await chrome.action.setTitle({ title: "Clip To Discourse - copy Markdown or connect a forum" });
     return;
   }
   await chrome.action.setTitle({ title: "Clip To Discourse" });
   if (!useFavicon || /^http:/i.test(profile.baseUrl) && !allowHttp) {
-    await chrome.action.setIcon({ imageData: createFallbackImageDataMap() });
-    return;
-  }
-  if (!profile?.baseUrl) {
-    await chrome.action.setIcon({ imageData: createFallbackImageDataMap() });
-    return;
+    return restoreDefaultIcon();
   }
   const cachedDataUrl = await getCachedDataUrl(profile);
   if (cachedDataUrl) {
@@ -1029,15 +1013,13 @@ async function updateActionIconForProfile(profile, useFavicon, allowHttp = false
   }
   const blob = await fetchFaviconBlob(profile.baseUrl);
   if (!blob) {
-    await chrome.action.setIcon({ imageData: createFallbackImageDataMap() });
-    return;
+    return restoreDefaultIcon();
   }
   let imageData;
   try {
     imageData = await blobToImageDataMap(blob);
   } catch {
-    await chrome.action.setIcon({ imageData: createFallbackImageDataMap() });
-    return;
+    return restoreDefaultIcon();
   }
   await chrome.action.setIcon({ imageData });
   const dataUrl = await blobToDataUrl(blob);

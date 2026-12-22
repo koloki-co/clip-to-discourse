@@ -1,6 +1,6 @@
 import {
   attachTagAutocomplete
-} from "../chunks/chunk-PLAG54C2.js";
+} from "../chunks/chunk-Y5U74HEH.js";
 import {
   AUTH_METHODS,
   CLIP_STYLES,
@@ -23,7 +23,7 @@ import {
   testConnection,
   topicIdFromInput,
   updateActionIconForProfile
-} from "../chunks/chunk-37YLC7IY.js";
+} from "../chunks/chunk-NRPPFDXC.js";
 import "../chunks/chunk-YLVDSGH3.js";
 
 // shared/user-api-crypto.js

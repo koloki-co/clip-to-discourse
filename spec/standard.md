@@ -64,7 +64,7 @@ Defaults:
 Dropdown or radio buttons:
 
 - Create new topic - requires a category selected by name, stored and sent as its Category ID
-- Append to existing topic - requires Topic ID
+- Append to existing topic - accepts a positive numeric topic ID or an absolute topic link from the configured forum, including its base path. A post link selects its topic. The popup looks up the title on the saved forum. Settings saves only the ID.
 
 When connected, category fields load the visible category tree from Discourse on first interaction and display names rather than requiring users to discover numeric IDs. The selected category ID remains the stored and transmitted value.
 

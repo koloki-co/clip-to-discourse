@@ -2,6 +2,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import { AUTH_METHODS } from "./constants.js";
+import { positiveId } from "./destination.js";
+
+export async function getTopicTitle(profile, topicId, signal) {
+  const id = positiveId(topicId, "Topic ID");
+  const response = await fetch(`${profile.baseUrl}/t/${id}.json`, {
+    headers: buildAuthHeaders(profile),
+    redirect: "error",
+    signal
+  });
+  if (!response.ok) return "";
+  const topic = await response.json();
+  return topic?.id === id && typeof topic.title === "string" ? topic.title : "";
+}
 
 function buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId }) {
   const effectiveAuthMethod = authMethod || (userApiKey ? AUTH_METHODS.USER_API : AUTH_METHODS.ADMIN_API_KEY);
@@ -108,6 +121,7 @@ export async function createPost({
 }) {
   const response = await fetch(`${baseUrl}/posts.json`, {
     method: "POST",
+    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -153,6 +167,7 @@ export async function testConnection({
 }) {
   const response = await fetch(`${baseUrl}/session/current.json`, {
     method: "GET",
+    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -199,6 +214,7 @@ export async function listCategories({
 }) {
   const response = await fetch(`${baseUrl}/site.json`, {
     method: "GET",
+    redirect: "error",
     headers: {
       "Accept": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })

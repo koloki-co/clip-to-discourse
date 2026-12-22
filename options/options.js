@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2025 Marcus Baw / Koloki Ltd
 // SPDX-License-Identifier: GPL-3.0-only
 
+import { topicIdFromInput } from "../shared/destination.js";
+
 import {
   getSettingsState,
   isProfileConnected,
@@ -316,7 +318,7 @@ function validateBaseUrlField() {
 
   try {
     const parsed = new URL(baseUrl);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password || parsed.search || parsed.hash) {
       throw new Error("Invalid protocol");
     }
     if (parsed.protocol === "http:" && !fields.allowHttp?.checked) {
@@ -493,6 +495,8 @@ async function handleSubmit(event) {
 
   const targetProfileId = activeProfileId;
   try {
+    const defaultTopic = fields.defaultTopicId.value.trim();
+    const defaultTopicId = defaultTopic ? String(topicIdFromInput(defaultTopic, fields.baseUrl.value)) : "";
     await ensureHostPermission(fields.baseUrl.value);
 
     const authMethod = getActiveAuthMethod();
@@ -510,7 +514,7 @@ async function handleSubmit(event) {
       defaultClipStyle: fields.defaultClipStyle.value,
       defaultDestination: fields.defaultDestination.value,
       defaultCategoryId: fields.defaultCategoryId.value,
-      defaultTopicId: fields.defaultTopicId.value,
+      defaultTopicId,
       defaultTags: fields.defaultTags.value,
       titleTemplate: fields.titleTemplate.value,
       titleUrlTemplate: fields.titleUrlTemplate.value,

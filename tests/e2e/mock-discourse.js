@@ -67,6 +67,10 @@ export async function startMockDiscourse() {
     }
 
     response.setHeader("Content-Type", "application/json");
+    if (request.method === "GET" && url.pathname === "/t/345.json") {
+      response.end(JSON.stringify({ id: 345, title: "Research journal" }));
+      return;
+    }
     if (request.method === "GET" && url.pathname === "/site.json") {
       response.end(JSON.stringify({
         categories: [

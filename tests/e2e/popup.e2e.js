@@ -147,6 +147,7 @@ test("switches profile, persists it, and posts a reply with that profile", async
   await extension.setStorage({
     profiles: [profileA, profileB],
     activeProfileId: profileA.id,
+    allowHttp: true,
     useFaviconForIcon: false
   });
   await page.goto(fixtureSite.url);
@@ -154,7 +155,14 @@ test("switches profile, persists it, and posts a reply with that profile", async
   const popup = await extension.triggerAction(page);
   await popup.getByRole("combobox", { name: "Profile" }).selectOption(profileB.id);
   await expect(popup.getByRole("radio", { name: "Append to existing topic" })).toBeChecked();
-  await expect(popup.getByRole("spinbutton", { name: "Topic ID" })).toHaveValue("345");
+  const topic = popup.getByLabel("Topic link or ID");
+  await expect(topic).toHaveValue("345");
+  await topic.fill(`${mockDiscourse.baseUrl}/t/notes/345`);
+  await popup.getByRole("button", { name: "Clip" }).click();
+  await expect(popup.locator("#status")).toContainText("switch profiles");
+  expect(mockDiscourse.alternate.requests.some(({ path }) => path === "/posts.json")).toBe(false);
+  await topic.fill(`${mockDiscourse.alternate.baseUrl}/t/notes/345/8?u=example`);
+  await expect(popup.locator("#topic-status")).toHaveText("#345: Research journal");
   await popup.getByRole("button", { name: "Clip" }).click();
   await expect(popup.getByRole("status").last()).toContainText("Clipped successfully");
 

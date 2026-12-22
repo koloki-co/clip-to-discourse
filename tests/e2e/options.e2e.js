@@ -37,7 +37,10 @@ test("creates, saves, switches, and persists distinct profiles with host access"
   await page.getByRole("textbox", { name: /Discourse API Key/ }).fill("e2e-not-a-secret-b");
   await page.getByRole("combobox", { name: "Default Clip Style" }).selectOption("full_text");
   await page.getByRole("combobox", { name: "Default Destination" }).selectOption("append_topic");
-  await page.getByRole("spinbutton", { name: "Default Topic ID" }).fill("345");
+  await page.getByLabel("Default topic link or ID").fill(`${mockDiscourse.baseUrl}/t/research/345/2`);
+  await page.getByRole("button", { name: "Save Settings" }).click();
+  await expect(page.getByRole("status").last()).toContainText("switch profiles");
+  await page.getByLabel("Default topic link or ID").fill(`${mockDiscourse.alternate.baseUrl}/t/research/345/2`);
   await page.locator("#titleTemplate").fill("Forum B: {{title}}");
   await page.getByRole("button", { name: "Save Settings" }).click();
   await expect(page.getByRole("status").last()).toContainText("Settings saved");
@@ -56,7 +59,7 @@ test("creates, saves, switches, and persists distinct profiles with host access"
   await expect(page.getByRole("textbox", { name: "Discourse BaseURL" })).toHaveValue(mockDiscourse.alternate.baseUrl);
   await expect(page.getByRole("combobox", { name: "Default Clip Style" })).toHaveValue("full_text");
   await expect(page.getByRole("combobox", { name: "Default Destination" })).toHaveValue("append_topic");
-  await expect(page.getByRole("spinbutton", { name: "Default Topic ID" })).toHaveValue("345");
+  await expect(page.getByLabel("Default topic link or ID")).toHaveValue("345");
   await expect(page.locator("#titleTemplate")).toHaveValue("Forum B: {{title}}");
   await expect.poll(async () => {
     const storage = await extension.getStorage();

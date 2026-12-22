@@ -9,18 +9,13 @@ import {
   getSettingsState,
   isProfileConnected,
   normalizeTitle,
+  parseTags,
+  positiveId,
   updateActionIconForProfile
-} from "./chunks/chunk-QXNHU4SB.js";
+} from "./chunks/chunk-PZ2QQ6NN.js";
 import "./chunks/chunk-YLVDSGH3.js";
 
 // shared/clip.js
-function parsePositiveId(value, label) {
-  const numeric = Number(value);
-  if (!Number.isInteger(numeric) || numeric <= 0) {
-    throw new Error(`${label} must be a positive number.`);
-  }
-  return numeric;
-}
 async function fetchTabPageInfo(tabId) {
   const [injectionResult] = await chrome.scripting.executeScript({
     target: { tabId },
@@ -54,12 +49,12 @@ async function clipTabWithProfileDefaults(tab, profile) {
     if (!profile.defaultCategoryId) {
       throw new Error("No default category is set for this profile. Open the popup and set a default category first.");
     }
-    categoryId = parsePositiveId(profile.defaultCategoryId, "Default category ID");
+    categoryId = positiveId(profile.defaultCategoryId, "Default category ID");
   } else if (destination === DESTINATIONS.APPEND_TOPIC) {
     if (!profile.defaultTopicId) {
       throw new Error("No default topic is set for this profile. Open the popup and set a default topic first.");
     }
-    topicId = parsePositiveId(profile.defaultTopicId, "Default topic ID");
+    topicId = positiveId(profile.defaultTopicId, "Default topic ID");
   }
   const pageInfo = await fetchTabPageInfo(tab.id);
   const title = normalizeTitle(pageInfo.title) || fallbackTitle();
@@ -76,6 +71,7 @@ async function clipTabWithProfileDefaults(tab, profile) {
     title: topicTitle,
     categoryId,
     topicId,
+    tags: parseTags(profile.defaultTags),
     raw
   });
   return createPost({

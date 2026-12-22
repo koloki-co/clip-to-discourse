@@ -516,7 +516,51 @@ async function deleteProfile(profileId) {
   });
 }
 
+// shared/destination.js
+function positiveId(value, label) {
+  const text = String(value).trim();
+  const id = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(id) || id < 1) {
+    throw new Error(`${label} must be a positive number.`);
+  }
+  return id;
+}
+function topicIdFromInput(value, baseUrl) {
+  const text = value.trim();
+  if (/^\d+$/.test(text)) return positiveId(text, "Topic ID");
+  const invalid = "Enter a topic ID or paste a Discourse topic link.";
+  if (!/^https?:\/\//i.test(text) || /[\s\\]/.test(text)) throw new Error(invalid);
+  let link;
+  let site;
+  try {
+    link = new URL(text);
+    site = new URL(baseUrl);
+  } catch {
+    throw new Error(invalid);
+  }
+  const basePath = site.pathname.replace(/\/+$/, "");
+  const prefix = `${basePath}/t/`;
+  if (link.origin !== site.origin || link.username || link.password || !link.pathname.startsWith(prefix)) {
+    throw new Error(`Use a topic link from ${site.host}${basePath} or switch profiles.`);
+  }
+  const path = link.pathname.slice(prefix.length).replace(/\/$/, "");
+  const match = path.match(/^(\d+)(?:\/\d+)?$/) || path.match(/^[^/]+\/(\d+)(?:\/\d+)?$/);
+  if (!match) throw new Error(invalid);
+  return positiveId(match[1], "Topic ID");
+}
+
 // shared/discourse.js
+async function getTopicTitle(profile, topicId, signal) {
+  const id = positiveId(topicId, "Topic ID");
+  const response = await fetch(`${profile.baseUrl}/t/${id}.json`, {
+    headers: buildAuthHeaders(profile),
+    redirect: "error",
+    signal
+  });
+  if (!response.ok) return "";
+  const topic = await response.json();
+  return topic?.id === id && typeof topic.title === "string" ? topic.title : "";
+}
 function buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId }) {
   const effectiveAuthMethod = authMethod || (userApiKey ? AUTH_METHODS.USER_API : AUTH_METHODS.ADMIN_API_KEY);
   if (effectiveAuthMethod === AUTH_METHODS.USER_API) {
@@ -596,6 +640,7 @@ async function createPost({
 }) {
   const response = await fetch(`${baseUrl}/posts.json`, {
     method: "POST",
+    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -622,6 +667,7 @@ async function testConnection({
 }) {
   const response = await fetch(`${baseUrl}/session/current.json`, {
     method: "GET",
+    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -650,6 +696,7 @@ async function listCategories({
 }) {
   const response = await fetch(`${baseUrl}/site.json`, {
     method: "GET",
+    redirect: "error",
     headers: {
       "Accept": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -983,6 +1030,9 @@ export {
   addProfile,
   duplicateProfile,
   deleteProfile,
+  positiveId,
+  topicIdFromInput,
+  getTopicTitle,
   createPost,
   testConnection,
   listCategories,

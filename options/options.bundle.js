@@ -1,6 +1,6 @@
 import {
   attachTagAutocomplete
-} from "../chunks/chunk-KOVULRPE.js";
+} from "../chunks/chunk-YPTY4XZT.js";
 import {
   AUTH_METHODS,
   CLIP_STYLES,
@@ -21,8 +21,9 @@ import {
   saveProfile,
   setActiveProfile,
   testConnection,
+  topicIdFromInput,
   updateActionIconForProfile
-} from "../chunks/chunk-QXNHU4SB.js";
+} from "../chunks/chunk-PZ2QQ6NN.js";
 import "../chunks/chunk-YLVDSGH3.js";
 
 // shared/user-api-crypto.js
@@ -321,7 +322,7 @@ function validateBaseUrlField() {
   }
   try {
     const parsed = new URL(baseUrl);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password || parsed.search || parsed.hash) {
       throw new Error("Invalid protocol");
     }
     if (parsed.protocol === "http:" && !fields.allowHttp?.checked) {
@@ -471,6 +472,8 @@ async function handleSubmit(event) {
   setStatus("Saving...");
   const targetProfileId = activeProfileId;
   try {
+    const defaultTopic = fields.defaultTopicId.value.trim();
+    const defaultTopicId = defaultTopic ? String(topicIdFromInput(defaultTopic, fields.baseUrl.value)) : "";
     await ensureHostPermission(fields.baseUrl.value);
     const authMethod = getActiveAuthMethod();
     if (authMethod === AUTH_METHODS.USER_API && !fields.userApiClientId.value.trim()) {
@@ -486,7 +489,7 @@ async function handleSubmit(event) {
       defaultClipStyle: fields.defaultClipStyle.value,
       defaultDestination: fields.defaultDestination.value,
       defaultCategoryId: fields.defaultCategoryId.value,
-      defaultTopicId: fields.defaultTopicId.value,
+      defaultTopicId,
       defaultTags: fields.defaultTags.value,
       titleTemplate: fields.titleTemplate.value,
       titleUrlTemplate: fields.titleUrlTemplate.value,

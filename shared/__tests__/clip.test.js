@@ -63,13 +63,14 @@ describe("clipTabWithProfileDefaults", () => {
   it("posts a new topic using the profile's default category and title template", async () => {
     stubScripting({ title: "Example Page", url: "https://example.com" });
 
-    await clipTabWithProfileDefaults(tab, connectedProfile);
+    await clipTabWithProfileDefaults(tab, { ...connectedProfile, defaultTags: "books, books, reading" });
 
     expect(fetch).toHaveBeenCalledTimes(1);
     const [url, options] = fetch.mock.calls[0];
     expect(url).toBe("https://forum.example.com/posts.json");
     const body = JSON.parse(options.body);
     expect(body.category).toBe(12);
+    expect(body.tags).toEqual(["books", "reading"]);
     expect(body.raw).toContain("https://example.com");
   });
 

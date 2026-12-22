@@ -1,6 +1,6 @@
 import {
   attachTagAutocomplete
-} from "../chunks/chunk-KOVULRPE.js";
+} from "../chunks/chunk-YPTY4XZT.js";
 import {
   AUTH_METHODS,
   CLIP_STYLES,
@@ -12,14 +12,17 @@ import {
   createPost,
   fallbackTitle,
   getSettingsState,
+  getTopicTitle,
   isProfileConnected,
   listCategories,
   listTags,
   normalizeTitle,
   parseTags,
+  positiveId,
   setActiveProfile,
+  topicIdFromInput,
   updateActionIconForProfile
-} from "../chunks/chunk-QXNHU4SB.js";
+} from "../chunks/chunk-PZ2QQ6NN.js";
 import "../chunks/chunk-YLVDSGH3.js";
 
 // popup/popup.js
@@ -29,6 +32,7 @@ var categoryField = document.getElementById("category-field");
 var topicField = document.getElementById("topic-field");
 var categoryInput = document.getElementById("categoryId");
 var topicInput = document.getElementById("topicId");
+var topicStatus = document.getElementById("topic-status");
 var tagsField = document.getElementById("tags-field");
 var tagsInput = document.getElementById("tags");
 var tagsDatalist = document.getElementById("tags-list");
@@ -75,12 +79,29 @@ function setFormEnabled(enabled) {
     element.disabled = !enabled;
   });
 }
-function ensureValidId(value, label) {
-  const numeric = Number(value);
-  if (!Number.isInteger(numeric) || numeric <= 0) {
-    throw new Error(`${label} must be a positive number.`);
+var topicRequest;
+var topicTimer;
+function updateTopicTitle() {
+  clearTimeout(topicTimer);
+  topicRequest?.abort();
+  topicStatus.textContent = "";
+  if (topicField.classList.contains("hidden") || !topicInput.value.trim() || !isProfileConnected(currentProfile)) return;
+  const profile = currentProfile;
+  if (profile.baseUrl.startsWith("http:") && !allowHttp) return;
+  let id;
+  try {
+    id = topicIdFromInput(topicInput.value, profile.baseUrl);
+  } catch (error) {
+    topicStatus.textContent = error.message;
+    return;
   }
-  return numeric;
+  topicRequest = new AbortController();
+  const { signal } = topicRequest;
+  topicStatus.textContent = `Checking topic ${id}\u2026`;
+  topicTimer = setTimeout(async () => {
+    const title = await getTopicTitle(profile, id, signal).catch(() => "");
+    if (!signal.aborted) topicStatus.textContent = title ? `#${id}: ${title}` : `Check topic ${id} on the forum. Title unavailable.`;
+  }, 300);
 }
 function setCategoryOptions(categories, selectedId = "") {
   categoryInput.innerHTML = '<option value="">Select a category</option>';
@@ -131,6 +152,7 @@ function toggleDestinationFields(destination) {
     topicField.classList.remove("hidden");
     tagsField.classList.add("hidden");
   }
+  updateTopicTitle();
 }
 function getSelectedValue(name) {
   const input = form.querySelector(`input[name='${name}']:checked`);
@@ -241,18 +263,12 @@ async function handleSubmit(event) {
     const destination = getSelectedValue("destination");
     const clipStyle = getSelectedValue("clipStyle");
     const categoryId = categoryInput.value.trim();
-    const topicId = topicInput.value.trim();
+    const topicId = destination === DESTINATIONS.APPEND_TOPIC ? topicIdFromInput(topicInput.value, currentProfile.baseUrl) : void 0;
     if (destination === DESTINATIONS.NEW_TOPIC && !categoryId) {
       throw new Error("Category ID is required for new topics.");
     }
-    if (destination === DESTINATIONS.APPEND_TOPIC && !topicId) {
-      throw new Error("Topic ID is required for appending.");
-    }
     if (destination === DESTINATIONS.NEW_TOPIC && categoryId) {
-      ensureValidId(categoryId, "Category ID");
-    }
-    if (destination === DESTINATIONS.APPEND_TOPIC && topicId) {
-      ensureValidId(topicId, "Topic ID");
+      positiveId(categoryId, "Category ID");
     }
     const pageInfo = await getActiveTabInfo();
     const title = normalizeTitle(pageInfo.title) || fallbackTitle();
@@ -410,6 +426,7 @@ async function init() {
     }
   });
   form.addEventListener("submit", handleSubmit);
+  topicInput.addEventListener("input", updateTopicTitle);
   profileSelect.addEventListener("change", handleProfileChange);
   categoryInput.addEventListener("focus", loadCategories);
   categoryInput.addEventListener("pointerdown", loadCategories);

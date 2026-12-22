@@ -5,7 +5,8 @@ import { AUTH_METHODS, CLIP_STYLES, DESTINATIONS } from "../shared/constants.js"
 import { getSettingsState, isProfileConnected, setActiveProfile } from "../shared/settings.js";
 import { buildMarkdown, applyTitleTemplate, normalizeTitle, fallbackTitle } from "../shared/markdown.js";
 import { buildPayload, parseTags } from "../shared/payload.js";
-import { createPost, listCategories, listTags } from "../shared/discourse.js";
+import { createPost, getTopicTitle, listCategories, listTags } from "../shared/discourse.js";
+import { positiveId, topicIdFromInput } from "../shared/destination.js";
 import { updateActionIconForProfile } from "../shared/favicon.js";
 import { attachTagAutocomplete } from "../shared/tag-autocomplete.js";
 import { applyTheme } from "../shared/theme.js";
@@ -17,6 +18,7 @@ const categoryField = document.getElementById("category-field");
 const topicField = document.getElementById("topic-field");
 const categoryInput = document.getElementById("categoryId");
 const topicInput = document.getElementById("topicId");
+const topicStatus = document.getElementById("topic-status");
 const tagsField = document.getElementById("tags-field");
 const tagsInput = document.getElementById("tags");
 const tagsDatalist = document.getElementById("tags-list");
@@ -76,12 +78,29 @@ function setFormEnabled(enabled) {
   });
 }
 
-function ensureValidId(value, label) {
-  const numeric = Number(value);
-  if (!Number.isInteger(numeric) || numeric <= 0) {
-    throw new Error(`${label} must be a positive number.`);
+let topicRequest;
+let topicTimer;
+function updateTopicTitle() {
+  clearTimeout(topicTimer);
+  topicRequest?.abort();
+  topicStatus.textContent = "";
+  if (topicField.classList.contains("hidden") || !topicInput.value.trim() || !isProfileConnected(currentProfile)) return;
+  const profile = currentProfile;
+  if (profile.baseUrl.startsWith("http:") && !allowHttp) return;
+  let id;
+  try {
+    id = topicIdFromInput(topicInput.value, profile.baseUrl);
+  } catch (error) {
+    topicStatus.textContent = error.message;
+    return;
   }
-  return numeric;
+  topicRequest = new AbortController();
+  const { signal } = topicRequest;
+  topicStatus.textContent = `Checking topic ${id}…`;
+  topicTimer = setTimeout(async () => {
+    const title = await getTopicTitle(profile, id, signal).catch(() => "");
+    if (!signal.aborted) topicStatus.textContent = title ? `#${id}: ${title}` : `Check topic ${id} on the forum. Title unavailable.`;
+  }, 300);
 }
 
 function setCategoryOptions(categories, selectedId = "") {
@@ -142,6 +161,7 @@ function toggleDestinationFields(destination) {
     topicField.classList.remove("hidden");
     tagsField.classList.add("hidden");
   }
+  updateTopicTitle();
 }
 
 function getSelectedValue(name) {
@@ -279,19 +299,14 @@ async function handleSubmit(event) {
     const destination = getSelectedValue("destination");
     const clipStyle = getSelectedValue("clipStyle");
     const categoryId = categoryInput.value.trim();
-    const topicId = topicInput.value.trim();
+    const topicId = destination === DESTINATIONS.APPEND_TOPIC
+      ? topicIdFromInput(topicInput.value, currentProfile.baseUrl) : undefined;
 
     if (destination === DESTINATIONS.NEW_TOPIC && !categoryId) {
       throw new Error("Category ID is required for new topics.");
     }
-    if (destination === DESTINATIONS.APPEND_TOPIC && !topicId) {
-      throw new Error("Topic ID is required for appending.");
-    }
     if (destination === DESTINATIONS.NEW_TOPIC && categoryId) {
-      ensureValidId(categoryId, "Category ID");
-    }
-    if (destination === DESTINATIONS.APPEND_TOPIC && topicId) {
-      ensureValidId(topicId, "Topic ID");
+      positiveId(categoryId, "Category ID");
     }
 
     const pageInfo = await getActiveTabInfo();
@@ -481,6 +496,7 @@ async function init() {
   });
 
   form.addEventListener("submit", handleSubmit);
+  topicInput.addEventListener("input", updateTopicTitle);
   profileSelect.addEventListener("change", handleProfileChange);
   categoryInput.addEventListener("focus", loadCategories);
   categoryInput.addEventListener("pointerdown", loadCategories);

@@ -14,7 +14,6 @@ Legend: [ ] not started, [~] in progress. Every item has a stable `Rxx` code; do
 Work in this order. Prepare public changes locally and get Marcus's approval before publishing, submitting to a store, changing repository settings or posting announcements.
 
 - [ ] **R75 - Refresh the Chrome Web Store listing**. Show a real selection, the resulting Markdown and User API setup. Generate distinct store-sized screenshots and check the published description, privacy URL and support links.
-- [ ] **R76 - Accept topic links in the popup and Settings**. Keep numeric IDs, validate the forum and show the destination title when available. Include links to individual replies.
 - [ ] **R77 - Add a note and edit the topic title** for a single clip without changing the profile's templates.
 - [ ] **R78 - Preview and edit the Markdown** before sending. Show truncation and keep the fast posting path.
 - [ ] **R79 - Copy Markdown without a connection**. Allow all clip styles before account setup and keep copied content on the device.
@@ -68,7 +67,6 @@ Gate items that must close before bumping to `1.0.0`.
 ## Technical Debt And Maintenance
 
 ### Code Quality
-- [ ] **R45 - Share destination ID validation between clipping paths**. The popup and keyboard shortcut currently parse category and topic IDs separately. Cover missing and invalid IDs for both new topics and replies with focused tests.
 - [ ] **R46 - Make connection errors consistent across the popup and Settings**. HTTP responses already use the shared Discourse error formatter; give network failures and unreadable responses actionable messages too.
 
 ### Performance

@@ -231,6 +231,23 @@ function buildMarkdown({
   throw new Error("Unsupported clip style.");
 }
 
+// shared/storage-lock.js
+var queues = /* @__PURE__ */ new Map();
+async function withStorageLock(name, task) {
+  if (globalThis.navigator?.locks?.request) {
+    return navigator.locks.request(name, task);
+  }
+  const previous = queues.get(name) ?? Promise.resolve();
+  const run = previous.catch(() => {
+  }).then(task);
+  queues.set(name, run);
+  try {
+    return await run;
+  } finally {
+    if (queues.get(name) === run) queues.delete(name);
+  }
+}
+
 // shared/settings.js
 var DEFAULT_PROFILE = {
   id: "",
@@ -334,15 +351,8 @@ function createProfile(overrides = {}) {
     id: overrides.id || generateId()
   });
 }
-var PROFILES_LOCK = "clip-to-discourse-profiles";
-var fallbackQueue = Promise.resolve();
 function withProfilesLock(task) {
-  if (typeof navigator !== "undefined" && navigator.locks?.request) {
-    return navigator.locks.request(PROFILES_LOCK, task);
-  }
-  const run = fallbackQueue.then(task, task);
-  fallbackQueue = run.then(() => void 0, () => void 0);
-  return run;
+  return withStorageLock("clip-to-discourse-profiles", task);
 }
 async function readState() {
   const localData = await chrome.storage.local.get(null);
@@ -1037,6 +1047,7 @@ export {
   fallbackTitle,
   applyTitleTemplate,
   buildMarkdown,
+  withStorageLock,
   applyTheme,
   isProfileConnected,
   getSettingsState,

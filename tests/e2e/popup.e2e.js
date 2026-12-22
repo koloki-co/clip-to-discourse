@@ -123,10 +123,18 @@ test("offers a whole post and featured link only with a matching source and cate
   await page.setContent(`<title>Research notes</title><article data-post-id="421">
     <div class="names"><span class="username">Alice</span></div>
     <div class="post-date"><time datetime="2026-11-04T18:22Z"></time></div>
-    <div class="cooked"><p id="selection-source">A quote</p><p><b>More</b> context.</p></div>
+    <div class="cooked">
+      <p id="selection-source">A quote by <a href="/u/alice">Alice</a></p>
+      <p><b>More</b> context.</p>
+      <img src="/uploads/photo.png" alt="Photo">
+      <a href="./8">Next post</a>
+    </div>
     <button>Like</button></article>`);
   await selectFixtureText(page);
   const popup = await extension.triggerAction(page);
+  await popup.locator("summary").click();
+  await expect.poll(() => popup.getByLabel("Clip Markdown").inputValue()).toContain(`[Alice](${source.origin}/u/alice)`);
+  await popup.locator("summary").click();
   await popup.getByLabel("Whole Discourse post").check();
   const category = popup.getByLabel("Category", { exact: true });
   await category.focus();
@@ -140,6 +148,9 @@ test("offers a whole post and featured link only with a matching source and cate
   expect(post.featured_link).toBe(`${source.origin}/community/p/421`);
   expect(post.raw).toContain("Alice, 2026-11-04");
   expect(post.raw).toContain("> **More** context.");
+  expect(post.raw).toContain(`[Alice](${source.origin}/u/alice)`);
+  expect(post.raw).toContain(`![Photo](${source.origin}/uploads/photo.png)`);
+  expect(post.raw).toContain(`[Next post](${source.origin}/community/t/a-topic/123/8)`);
   expect(post.raw).not.toContain("Like");
   await expect(popup.locator("#duplicate")).toContainText("Already clipped");
   await popup.getByLabel("Append to existing topic").check();

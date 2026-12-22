@@ -30,6 +30,7 @@ const popupExtensionVersion = document.getElementById("popupExtensionVersion");
 const connectionRequired = document.getElementById("connection-required");
 const categoryStatus = document.getElementById("category-status");
 const editor = document.getElementById("editor");
+const editorSummary = editor.querySelector("summary");
 const titleInput = document.getElementById("clip-title");
 const noteInput = document.getElementById("note");
 const markdownInput = document.getElementById("markdown");
@@ -89,6 +90,7 @@ function setStatus(message, isError = false) {
 
 function setFormEnabled(enabled) {
   busy = !enabled;
+  editorSummary.setAttribute("aria-disabled", String(busy));
   form.querySelectorAll("input, textarea, button, select").forEach((element) => {
     element.disabled = !enabled;
   });
@@ -307,7 +309,12 @@ async function currentDraft() {
 }
 
 async function showPreview() {
-  if (!editor.open || busy) return;
+  if (!editor.open) return;
+  // A toggle can already be queued when a post or profile switch starts.
+  if (busy) {
+    editor.open = false;
+    return;
+  }
   const previousFocus = document.activeElement;
   setFormEnabled(false);
   setStatus("Preparing preview…");
@@ -502,6 +509,11 @@ async function loadSettings() {
 // Wire up the popup once settings are available.
 async function init() {
   setFormEnabled(false);
+  // <summary> has no native disabled state. Guard activation even while
+  // the first snapshot is loading, before the other listeners are ready.
+  editorSummary.addEventListener("click", (event) => {
+    if (busy) event.preventDefault();
+  });
   setExtensionVersion();
   setStatus("Loading settings...");
   await loadSettings();
@@ -545,11 +557,11 @@ async function init() {
   });
   copyButton.addEventListener("click", () => finishClip(true));
   editor.addEventListener("toggle", showPreview);
-  editor.addEventListener("input", () => {
+  editor.addEventListener("input", (event) => {
     const draft = drafts.get(getSelectedValue("clipStyle"));
-    if (!draft) return;
-    draft.title = titleInput.value;
-    draft.raw = markdownInput.value;
+    if (!draft || busy) return;
+    if (event.target === titleInput) draft.title = titleInput.value;
+    if (event.target === markdownInput) draft.raw = markdownInput.value;
     updateLength();
   });
   topicInput.addEventListener("input", updateTopicTitle);

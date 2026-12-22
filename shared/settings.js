@@ -3,6 +3,7 @@
 
 import { AUTH_METHODS, CLIP_STYLES, DESTINATIONS, THEMES } from "./constants.js";
 import { DEFAULT_CLIP_TEMPLATES } from "./markdown.js";
+import { withStorageLock } from "./storage-lock.js";
 import { normalizeTheme } from "./theme.js";
 
 /**
@@ -140,21 +141,9 @@ function createProfile(overrides = {}) {
   });
 }
 
-// Chrome storage has no transactions, so every read-modify-write on the
-// profiles array must be serialized across the popup, options page, and
-// service worker. All extension contexts share one origin, so a Web Lock
-// gives cross-context mutual exclusion; the promise queue fallback covers
-// environments without navigator.locks and still serializes within a context.
-const PROFILES_LOCK = "clip-to-discourse-profiles";
-let fallbackQueue = Promise.resolve();
-
+// All profiles live in one array, so every change needs the same lock.
 function withProfilesLock(task) {
-  if (typeof navigator !== "undefined" && navigator.locks?.request) {
-    return navigator.locks.request(PROFILES_LOCK, task);
-  }
-  const run = fallbackQueue.then(task, task);
-  fallbackQueue = run.then(() => undefined, () => undefined);
-  return run;
+  return withStorageLock("clip-to-discourse-profiles", task);
 }
 
 // Read and normalize stored state without writing. Reports whether a

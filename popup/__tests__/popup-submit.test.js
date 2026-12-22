@@ -34,6 +34,33 @@ describe("popup submit status rendering", () => {
     unmountPopup(mounted);
   });
 
+  it("keeps the preview closed during a slow post and preserves the draft when adding a note", async () => {
+    const { window, fetchMock, pendingFetches } = mounted;
+    const { document } = window;
+    document.getElementById("categoryId").add(new window.Option("General", "5", true, true));
+    const editor = document.getElementById("editor");
+    const summary = editor.querySelector("summary");
+    const submit = document.querySelector("button[type=submit]");
+    submit.click();
+    await until(() => pendingFetches.length === 1);
+    const first = JSON.parse(fetchMock.mock.calls[0][1].body);
+    summary.click();
+    expect(editor.open).toBe(false);
+    pendingFetches[0].resolve({ ok: true, json: async () => ({ topic_id: 42 }) });
+    await until(() => !submit.disabled);
+
+    summary.click();
+    await until(() => document.getElementById("markdown").value === first.raw);
+    const note = document.getElementById("note");
+    note.value = "Follow up";
+    note.dispatchEvent(new window.Event("input", { bubbles: true }));
+    submit.click();
+    await until(() => pendingFetches.length === 2);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ ...first, raw: `Follow up\n\n${first.raw}` });
+    pendingFetches[1].resolve({ ok: true, json: async () => ({ topic_id: 43 }) });
+    await until(() => !submit.disabled);
+  });
+
   it("clips title_url successfully without running the heavy extraction pipeline", async () => {
     const { window, fetchMock, pendingFetches } = mounted;
     const document = window.document;

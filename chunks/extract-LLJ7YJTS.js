@@ -3006,7 +3006,7 @@ function renderChildren(node, listDepth) {
   });
   return output;
 }
-function htmlToMarkdown(html) {
+function htmlToMarkdown(html, { baseUrl } = {}) {
   if (!html) {
     return "";
   }
@@ -3016,6 +3016,7 @@ function htmlToMarkdown(html) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, "text/html");
   doc.querySelectorAll("script, style, noscript").forEach((node) => node.remove());
+  resolveRelativeUrls(doc, baseUrl);
   const body = doc.body;
   if (!body) {
     return "";
@@ -3242,22 +3243,14 @@ function resolveRelativeUrls(doc, baseUrl) {
   } catch {
     return;
   }
-  doc.querySelectorAll("img").forEach((img) => {
-    const src = img.getAttribute("src");
-    if (src && !src.startsWith("http") && !src.startsWith("data:")) {
-      try {
-        img.setAttribute("src", new URL(src, base).href);
-      } catch {
-      }
-    }
-  });
-  doc.querySelectorAll("a").forEach((link) => {
-    const href = link.getAttribute("href");
-    if (href && !href.startsWith("http") && !href.startsWith("#") && !href.startsWith("mailto:")) {
-      try {
-        link.setAttribute("href", new URL(href, base).href);
-      } catch {
-      }
+  doc.querySelectorAll("a[href], img[src]").forEach((node) => {
+    const attribute = node.localName === "a" ? "href" : "src";
+    const value = node.getAttribute(attribute);
+    if (!value || URL.canParse(value)) return;
+    try {
+      node.setAttribute(attribute, new URL(value, base).href);
+    } catch {
+      node.removeAttribute(attribute);
     }
   });
 }

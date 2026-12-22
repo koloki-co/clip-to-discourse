@@ -1,11 +1,11 @@
 import {
   attachTagAutocomplete
-} from "../chunks/chunk-Y5U74HEH.js";
+} from "../chunks/chunk-G73EIQFB.js";
 import {
   clearRecent,
   recentClips,
   rememberClip
-} from "../chunks/chunk-WDVQ4PMQ.js";
+} from "../chunks/chunk-5JPIJ7EY.js";
 import {
   CLIP_STYLES,
   DESTINATIONS,
@@ -27,7 +27,7 @@ import {
   setActiveProfile,
   topicIdFromInput,
   updateActionIconForProfile
-} from "../chunks/chunk-NRPPFDXC.js";
+} from "../chunks/chunk-UQUPL6SO.js";
 import "../chunks/chunk-YLVDSGH3.js";
 
 // popup/draft.js
@@ -37,20 +37,20 @@ async function extractContent(page, style) {
     const selectionText = page.selectionText?.trim();
     if (!selectionText) throw new Error("Select text on the page and reopen the popup, or choose another style.");
     try {
-      const { htmlToMarkdown: htmlToMarkdown2, normalizeText: normalizeText2 } = await import("../chunks/extract-4Y3IICCZ.js");
+      const { htmlToMarkdown: htmlToMarkdown2, normalizeText: normalizeText2 } = await import("../chunks/extract-LLJ7YJTS.js");
       return {
         selectionText: normalizeText2(selectionText),
-        selectionMarkdown: normalizeText2(htmlToMarkdown2(page.selectionHtml)) || selectionText
+        selectionMarkdown: normalizeText2(htmlToMarkdown2(page.selectionHtml, { baseUrl: page.url })) || selectionText
       };
     } catch {
       return { selectionText, selectionMarkdown: selectionText };
     }
   }
-  const { buildExcerpt, htmlToMarkdown, htmlToMarkdownFullPage, normalizeText } = await import("../chunks/extract-4Y3IICCZ.js");
+  const { buildExcerpt, htmlToMarkdown, htmlToMarkdownFullPage, normalizeText } = await import("../chunks/extract-LLJ7YJTS.js");
   if (style === CLIP_STYLES.EXCERPT) {
     return {
       excerptPlain: buildExcerpt(page.pageText),
-      excerpt: buildExcerpt(htmlToMarkdown(page.pageHtml))
+      excerpt: buildExcerpt(htmlToMarkdown(page.pageHtml, { baseUrl: page.url }))
     };
   }
   return {
@@ -62,10 +62,10 @@ async function prepareDraft(page, profile, style) {
   const title = normalizeTitle(page.title) || fallbackTitle();
   if (style === "discourse_post") {
     if (!page.post) throw new Error("Select text within one Discourse post first.");
-    const { htmlToMarkdown } = await import("../chunks/extract-4Y3IICCZ.js");
+    const { htmlToMarkdown } = await import("../chunks/extract-LLJ7YJTS.js");
     const { author, date, url, html } = page.post;
     const attribution = [author, date].filter(Boolean).join(", ");
-    const quote = htmlToMarkdown(html).trim().replace(/^/gm, "> ");
+    const quote = htmlToMarkdown(html, { baseUrl: page.url }).trim().replace(/^/gm, "> ");
     return {
       title: applyTitleTemplate(profile.titleTemplate, title),
       raw: `### ${title}
@@ -117,6 +117,7 @@ var popupExtensionVersion = document.getElementById("popupExtensionVersion");
 var connectionRequired = document.getElementById("connection-required");
 var categoryStatus = document.getElementById("category-status");
 var editor = document.getElementById("editor");
+var editorSummary = editor.querySelector("summary");
 var titleInput = document.getElementById("clip-title");
 var noteInput = document.getElementById("note");
 var markdownInput = document.getElementById("markdown");
@@ -162,6 +163,7 @@ function setStatus(message, isError = false) {
 }
 function setFormEnabled(enabled) {
   busy = !enabled;
+  editorSummary.setAttribute("aria-disabled", String(busy));
   form.querySelectorAll("input, textarea, button, select").forEach((element) => {
     element.disabled = !enabled;
   });
@@ -355,7 +357,11 @@ async function currentDraft() {
   return drafts.get(style);
 }
 async function showPreview() {
-  if (!editor.open || busy) return;
+  if (!editor.open) return;
+  if (busy) {
+    editor.open = false;
+    return;
+  }
   const previousFocus = document.activeElement;
   setFormEnabled(false);
   setStatus("Preparing preview\u2026");
@@ -526,6 +532,9 @@ async function loadSettings() {
 }
 async function init() {
   setFormEnabled(false);
+  editorSummary.addEventListener("click", (event) => {
+    if (busy) event.preventDefault();
+  });
   setExtensionVersion();
   setStatus("Loading settings...");
   await loadSettings();
@@ -562,11 +571,11 @@ async function init() {
   });
   copyButton.addEventListener("click", () => finishClip(true));
   editor.addEventListener("toggle", showPreview);
-  editor.addEventListener("input", () => {
+  editor.addEventListener("input", (event) => {
     const draft = drafts.get(getSelectedValue("clipStyle"));
-    if (!draft) return;
-    draft.title = titleInput.value;
-    draft.raw = markdownInput.value;
+    if (!draft || busy) return;
+    if (event.target === titleInput) draft.title = titleInput.value;
+    if (event.target === markdownInput) draft.raw = markdownInput.value;
     updateLength();
   });
   topicInput.addEventListener("input", updateTopicTitle);

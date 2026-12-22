@@ -14,7 +14,7 @@ async function extractContent(page, style) {
       const { htmlToMarkdown, normalizeText } = await import("../shared/extract.js");
       return {
         selectionText: normalizeText(selectionText),
-        selectionMarkdown: normalizeText(htmlToMarkdown(page.selectionHtml)) || selectionText
+        selectionMarkdown: normalizeText(htmlToMarkdown(page.selectionHtml, { baseUrl: page.url })) || selectionText
       };
     } catch {
       return { selectionText, selectionMarkdown: selectionText };
@@ -24,7 +24,7 @@ async function extractContent(page, style) {
   if (style === CLIP_STYLES.EXCERPT) {
     return {
       excerptPlain: buildExcerpt(page.pageText),
-      excerpt: buildExcerpt(htmlToMarkdown(page.pageHtml))
+      excerpt: buildExcerpt(htmlToMarkdown(page.pageHtml, { baseUrl: page.url }))
     };
   }
   return {
@@ -40,7 +40,9 @@ export async function prepareDraft(page, profile, style) {
     const { htmlToMarkdown } = await import("../shared/extract.js");
     const { author, date, url, html } = page.post;
     const attribution = [author, date].filter(Boolean).join(", ");
-    const quote = htmlToMarkdown(html).trim().replace(/^/gm, "> ");
+    // Relative links use the displayed topic path, even when the citation
+    // uses Discourse's shorter /p/ permalink.
+    const quote = htmlToMarkdown(html, { baseUrl: page.url }).trim().replace(/^/gm, "> ");
     return {
       title: applyTitleTemplate(profile.titleTemplate, title),
       raw: `### ${title}\n${url}\n\n${attribution ? `${attribution}:\n\n` : ""}${quote}`

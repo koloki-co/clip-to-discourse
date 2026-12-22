@@ -1,6 +1,6 @@
 import {
   rememberClip
-} from "./chunks/chunk-WDVQ4PMQ.js";
+} from "./chunks/chunk-5JPIJ7EY.js";
 import {
   CLIP_STYLES,
   DESTINATIONS,
@@ -15,7 +15,7 @@ import {
   parseTags,
   positiveId,
   updateActionIconForProfile
-} from "./chunks/chunk-NRPPFDXC.js";
+} from "./chunks/chunk-UQUPL6SO.js";
 import "./chunks/chunk-YLVDSGH3.js";
 
 // shared/clip.js

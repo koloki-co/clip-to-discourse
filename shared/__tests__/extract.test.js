@@ -22,6 +22,26 @@ describe("extract", () => {
       expect(htmlToMarkdown(input)).toBe("## Title\n\nHello **world**.");
     });
 
+    it("resolves fragment links and images against the source page before escaping Markdown", () => {
+      const baseUrl = "https://source.example/forum/t/notes/42/7";
+      const result = htmlToMarkdown(`
+        <a href="/u/alice">Alice</a>
+        <a href="#reply">Reply</a>
+        <a href="http-guide">Guide</a>
+        <img src="../uploads/a(b).jpg" alt="Photo">
+        <img src="//images.example/icon.png" alt="Icon">
+        <a href="mailto:alice@example.org">Email</a>
+        <a href="javascript:alert(1)">Unsafe</a>
+      `, { baseUrl });
+      expect(result).toContain("[Alice](https://source.example/u/alice)");
+      expect(result).toContain(`[Reply](${baseUrl}#reply)`);
+      expect(result).toContain("[Guide](https://source.example/forum/t/notes/42/http-guide)");
+      expect(result).toContain("![Photo](https://source.example/forum/t/notes/uploads/a%28b%29.jpg)");
+      expect(result).toContain("![Icon](https://images.example/icon.png)");
+      expect(result).toContain("[Email](mailto:alice@example.org)");
+      expect(result).not.toContain("javascript:");
+    });
+
     it("keeps backticks inside code spans instead of breaking out", () => {
       const input = "<p>Run <code>`](https://phish.example)[click</code> now.</p>";
       const output = htmlToMarkdown(input);

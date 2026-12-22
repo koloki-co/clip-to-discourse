@@ -34,7 +34,10 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
     return;
   }
   try {
-    const { activeProfile } = await getSettingsState();
+    const { activeProfile, allowHttp } = await getSettingsState();
+    if (activeProfile.baseUrl.startsWith("http:") && !allowHttp) {
+      throw new Error("HTTP is disabled. Use HTTPS or check Settings.");
+    }
     await clipTabWithProfileDefaults(tab, activeProfile);
     await showClipResultBadge(tab.id, BADGE_SUCCESS);
   } catch (error) {

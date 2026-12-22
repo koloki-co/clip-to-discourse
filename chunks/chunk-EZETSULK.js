@@ -87,6 +87,14 @@ function buildPayload({ destination, title, categoryId, topicId, raw, tags }) {
   throw new Error("Unsupported destination mode.");
 }
 
+// shared/theme.js
+function normalizeTheme(value) {
+  return Object.values(THEMES).includes(value) ? value : THEMES.SYSTEM;
+}
+function applyTheme(value) {
+  document.documentElement.dataset.theme = normalizeTheme(value);
+}
+
 // shared/markdown.js
 var DEFAULT_CLIP_TEMPLATES = {
   titleUrl: "### {{title}}\n{{url}}\n",
@@ -214,14 +222,6 @@ function buildMarkdown({
     return applyTemplate(template, data);
   }
   throw new Error("Unsupported clip style.");
-}
-
-// shared/theme.js
-function normalizeTheme(value) {
-  return Object.values(THEMES).includes(value) ? value : THEMES.SYSTEM;
-}
-function applyTheme(value) {
-  document.documentElement.dataset.theme = normalizeTheme(value);
 }
 
 // shared/settings.js
@@ -973,7 +973,7 @@ async function blobToDataUrl(blob) {
 async function updateActionIconForProfile(profile, useFavicon) {
   if (!isProfileConnected(profile)) {
     await chrome.action.setIcon({ imageData: createFallbackImageDataMap(false) });
-    await chrome.action.setTitle({ title: "Clip To Discourse - connection required" });
+    await chrome.action.setTitle({ title: "Clip To Discourse - copy Markdown or connect a forum" });
     return;
   }
   await chrome.action.setTitle({ title: "Clip To Discourse" });
@@ -1015,6 +1015,7 @@ export {
   CLIP_STYLES,
   DESTINATIONS,
   AUTH_METHODS,
+  MAX_PAYLOAD_LENGTH,
   parseTags,
   buildPayload,
   normalizeTitle,

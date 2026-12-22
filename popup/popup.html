@@ -23,30 +23,23 @@
         <a class="settings-link" href="../options/options.html" target="_blank" rel="noreferrer">Settings</a>
       </header>
 
-      <section id="connection-required" class="connection-required hidden" aria-labelledby="connection-required-title">
-        <span class="connection-required-kicker">Setup required</span>
-        <h2 id="connection-required-title">Connect a Discourse account to start clipping</h2>
-        <p>Authorize your account with User API, or enter an administrator-provided API key.</p>
-        <a class="connect-button" href="../options/options.html" target="_blank">Open connection settings</a>
-      </section>
-
       <!-- Selection indicator -->
       <div id="selection-indicator" class="selection-indicator hidden" role="status">
-        <span class="selection-icon">📝</span>
         <span id="selection-info" class="selection-info"></span>
       </div>
 
       <form id="clip-form" class="hidden">
         <!-- Profile selection -->
-        <section class="section">
-          <h2>Profile</h2>
+        <section class="section" id="profile-section">
           <label class="field">
+            Profile
             <select id="profileSelect" name="profileSelect" aria-label="Profile"></select>
           </label>
         </section>
         <!-- Clip style choices -->
-        <section class="section">
-          <h2>Clip Style</h2>
+        <section class="section" aria-labelledby="style-heading">
+          <h2 id="style-heading">Clip style</h2>
+          <div class="styles">
           <label class="radio">
             <input type="radio" name="clipStyle" value="title_url" checked />
             Title + URL
@@ -63,11 +56,29 @@
             <input type="radio" name="clipStyle" value="text_selection" />
             Text selection
           </label>
+          </div>
         </section>
 
+        <details id="editor">
+          <summary>Preview, edit or add a note</summary>
+          <div class="field" id="title-field">
+            <label for="clip-title">New topic title</label>
+            <input id="clip-title" maxlength="255" />
+          </div>
+          <div class="field">
+            <label for="note">Note (included above the clip)</label>
+            <textarea id="note" rows="2" placeholder="Why is this worth saving?"></textarea>
+          </div>
+          <div class="field">
+            <label for="markdown">Clip Markdown</label>
+            <textarea id="markdown" rows="6" spellcheck="false" aria-describedby="length"></textarea>
+            <span id="length" class="field-status" aria-live="polite"></span>
+          </div>
+        </details>
+
         <!-- Destination selection with conditional fields -->
-        <section class="section">
-          <h2>Destination</h2>
+        <section class="section" id="destination-section" aria-labelledby="destination-heading">
+          <h2 id="destination-heading">Destination</h2>
           <label class="radio">
             <input type="radio" name="destination" value="new_topic" checked />
             Create new topic
@@ -97,9 +108,17 @@
           </div>
         </section>
 
-        <button class="primary" type="submit">Clip</button>
+        <div class="actions">
+          <button id="copy" type="button">Copy Markdown</button>
+          <button class="primary" type="submit">Clip</button>
+        </div>
         <p id="status" class="status" role="status"></p>
       </form>
+      <section id="connection-required" class="connection-required hidden">
+        <h2>Post directly to your forum</h2>
+        <p>Copy Markdown now, or connect your Discourse account to create topics and replies.</p>
+        <a class="connect-button" href="../options/options.html" target="_blank">Connect a forum</a>
+      </section>
 
       <footer class="meta-footer" aria-label="Extension info">
         <span>Clip To Discourse &copy; Koloki Ltd. v<span id="popupExtensionVersion">-</span></span>
@@ -109,7 +128,7 @@
             target="_blank"
             rel="noreferrer"
             title="Chrome Web Store"
-            >CWS</a
+            >Chrome Web Store</a
           >
           <span aria-hidden="true"> | </span>
           <a

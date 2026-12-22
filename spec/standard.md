@@ -5,7 +5,7 @@
 
 ## Overview
 
-Clip to Discourse is a Chromium browser extension that allows a user to clip web content into their own Discourse instance, turning Discourse into a personal knowledge base and Evernote-style archive. It works with any Discourse forum where the user can create an API key. No data is sent to any third-party servers; all content is posted directly from the user's browser to their Discourse instance.
+Clip to Discourse converts web content to Markdown in the browser. Copying requires no connection. Posting sends the clip directly to the configured Discourse site with the user's credentials.
 
 
 
@@ -77,10 +77,7 @@ The popup must dynamically show/hide:
 
 - Tags: an optional, comma-separated field for new topics. The popup pre-fills it from the active profile and loads suggestions from that profile's Discourse site when the field is opened. Manual entry still works without suggestions. Per-clip edits do not change the profile. Entries are trimmed and deduplicated before sending; a blank field omits `tags`.
 
-Still future, not MVP:
-
-- note/comment from user
-- override title
+The optional preview shows editable Markdown and, for a new topic, an editable title. A note goes above the clip, separated by a blank line. Each style keeps its edits for the life of the popup; changing profiles clears all edits. Posting honours the length limit. Copy Markdown writes the full body, including the note, to the clipboard without creating a post. The clipboard belongs to the operating system and may be synced by its settings.
 
 ### 4.1.4 Visual Style (MVP)
 

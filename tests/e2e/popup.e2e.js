@@ -13,6 +13,69 @@ async function selectFixtureText(page) {
   });
 }
 
+test("copies editable Markdown without connecting, posting or changing templates", async ({
+  extension, fixtureSite, page, mockDiscourse
+}) => {
+  await page.goto(fixtureSite.url);
+  await selectFixtureText(page);
+  const popup = await extension.triggerAction(page);
+  await expect(popup.getByRole("link", { name: "Connect a forum" })).toBeVisible();
+  await expect(popup.getByRole("button", { name: "Clip", exact: true })).toBeHidden();
+  await expect(popup.getByRole("radio", { name: "Text selection" })).toBeChecked();
+  await popup.bringToFront();
+  // Paste with the keyboard in the temporary profile. No clipboard-read grant.
+  const destination = popup.locator("#paste-test");
+  await popup.evaluate(() => {
+    const textarea = document.createElement("textarea");
+    textarea.id = "paste-test";
+    document.body.append(textarea);
+  });
+  const copy = popup.getByRole("button", { name: "Copy Markdown" });
+  await copy.click();
+  await expect(popup.locator("#status")).toContainText("Markdown copied");
+  await destination.press("ControlOrMeta+v");
+  await expect(destination).toHaveValue(/Important \*\*selected text\*\*/);
+  await popup.locator("summary").click();
+  await expect(popup.getByLabel("Clip Markdown")).toHaveValue(/Important/);
+  await popup.getByLabel("Note (included above the clip)").fill("Remember this");
+  await popup.getByLabel("Clip Markdown").fill("**Edited**");
+  await popup.locator("summary").click();
+  await copy.click();
+  await expect(popup.locator("#status")).toContainText("Markdown copied");
+  await destination.fill("");
+  await destination.press("ControlOrMeta+v");
+  await expect(destination).toHaveValue("Remember this\n\n**Edited**");
+  expect(mockDiscourse.requests).toHaveLength(0);
+  expect(JSON.stringify(await extension.getStorage())).not.toContain("Remember this");
+});
+
+test("keeps edits across style switches, warns about truncation and posts the preview", async ({
+  extension, fixtureSite, page, mockDiscourse
+}) => {
+  const profile = connectedAdminProfile({ baseUrl: mockDiscourse.baseUrl });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, allowHttp: true });
+  await page.goto(fixtureSite.url);
+  const popup = await extension.triggerAction(page);
+  await popup.locator("summary").click();
+  const body = popup.getByLabel("Clip Markdown");
+  await expect(body).toHaveValue(/Playwright Fixture Article/);
+  await popup.getByLabel("New topic title").fill("A better title");
+  await popup.getByLabel("Note (included above the clip)").fill("Read again");
+  await body.fill("A".repeat(50000));
+  await expect(popup.locator("#length")).toContainText("50,000");
+  await body.fill("An edited quote");
+  await popup.getByRole("radio", { name: "Full page text" }).check();
+  await expect(body).toHaveValue(/Full-page fixture content/);
+  await popup.getByRole("radio", { name: "Title + URL", exact: true }).check();
+  await expect(body).toHaveValue("An edited quote");
+  await popup.getByRole("button", { name: "Clip", exact: true }).click();
+  await expect(popup.locator("#status")).toContainText("Clipped successfully");
+  expect(mockDiscourse.requests.find(({ path }) => path === "/posts.json").body).toEqual({
+    category: 1, title: "A better title", raw: "Read again\n\nAn edited quote"
+  });
+  expect(JSON.stringify(await extension.getStorage())).not.toContain("A better title");
+});
+
 test("posts only the selected text and source metadata using the default template", async ({
   extension,
   fixtureSite,
@@ -23,6 +86,7 @@ test("posts only the selected text and source metadata using the default templat
   await extension.setStorage({
     profiles: [profile],
     activeProfileId: profile.id,
+    allowHttp: true,
     useFaviconForIcon: false
   });
   await page.goto(fixtureSite.url);

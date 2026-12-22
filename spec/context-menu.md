@@ -26,7 +26,7 @@ Both menu items open the same popup interface, which automatically:
 When you select text on a webpage and open the popup, you'll see:
 
 ```
-📝 Selection detected: 245 characters, 42 words
+Selection detected: 245 characters, 42 words
 ```
 
 This indicator appears at the top of the popup (below the header) to confirm that your selection was captured.
@@ -37,7 +37,7 @@ This indicator appears at the top of the popup (below the header) to confirm tha
 
 The built-in **Text selection** clip style (R21) uses the selected text rather than the full page. When a selection is detected:
 
-1. The popup shows: "📝 Selection detected: X characters, Y words"
+1. The popup shows: "Selection detected: X characters, Y words"
 2. The "Text Selection" clip style is automatically selected
 3. The default template for text selection clips the selected text with the page title and URL
 
@@ -159,7 +159,7 @@ The background service worker:
 **Test 2: Selection Detection**
 1. Select some text on a webpage
 2. Open the popup (via icon or context menu)
-3. Verify selection indicator appears: "📝 Selection detected: X characters, Y words"
+3. Verify selection indicator appears: "Selection detected: X characters, Y words"
 4. Verify the counts are accurate
 
 **Test 3: No Selection**
@@ -209,5 +209,4 @@ Compared to the previous complex context menu implementation:
 ## Future Enhancements
 
 Potential improvements:
-- Show preview of what will be clipped before submitting
 - Remember last-used clip settings per domain

@@ -157,8 +157,8 @@ async function blobToDataUrl(blob) {
 
 /**
  * Update the extension's toolbar icon and title to reflect a profile's
- * connection and favicon state: a grey fallback icon with a "connection
- * required" title when disconnected, a fetched-and-cached site favicon
+ * connection and favicon state: a grey fallback icon with a copy hint
+ * when disconnected, a fetched-and-cached site favicon
  * when `useFavicon` is true and one loads successfully, otherwise the
  * default connected fallback icon. Favicon fetches are cached per profile
  * id in `chrome.storage.local`; a fetch or decode failure silently
@@ -170,7 +170,7 @@ async function blobToDataUrl(blob) {
 export async function updateActionIconForProfile(profile, useFavicon) {
   if (!isProfileConnected(profile)) {
     await chrome.action.setIcon({ imageData: createFallbackImageDataMap(false) });
-    await chrome.action.setTitle({ title: "Clip To Discourse - connection required" });
+    await chrome.action.setTitle({ title: "Clip To Discourse - copy Markdown or connect a forum" });
     return;
   }
 

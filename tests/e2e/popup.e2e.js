@@ -254,6 +254,9 @@ test("switches profile, persists it, and posts a reply with that profile", async
   await page.goto(fixtureSite.url);
 
   const popup = await extension.triggerAction(page);
+  await popup.locator("summary").click();
+  await popup.locator("#note").fill("Private notes for Forum A");
+  await popup.locator("#markdown").fill("Forum A content");
   await popup.getByRole("combobox", { name: "Profile" }).selectOption(profileB.id);
   await expect(popup.getByRole("radio", { name: "Append to existing topic" })).toBeChecked();
   const topic = popup.getByLabel("Topic link or ID");
@@ -274,4 +277,5 @@ test("switches profile, persists it, and posts a reply with that profile", async
   expect(postRequest.headers["api-key"]).toBe("e2e-not-a-secret-b");
   expect(postRequest.headers["api-username"]).toBe("e2e-user-b");
   expect(postRequest.body.topic_id).toBe(345);
+  expect(postRequest.body.raw).not.toContain("Forum A");
 });

@@ -774,7 +774,7 @@ async function listTags({
 async function checkUserApiVersion({ baseUrl }) {
   let response;
   try {
-    response = await fetch(`${baseUrl}/user-api-key/new`, { method: "HEAD" });
+    response = await fetch(`${baseUrl}/user-api-key/new`, { method: "HEAD", redirect: "error" });
   } catch (error) {
     throw new Error(`Could not reach ${baseUrl}: ${error.message}`, { cause: error });
   }
@@ -803,6 +803,7 @@ async function createUserApiDeviceRequest({
 }) {
   const response = await fetch(`${baseUrl}/user-api-key/device.json`, {
     method: "POST",
+    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       application_name: applicationName,
@@ -827,6 +828,7 @@ async function createUserApiDeviceRequest({
 async function pollUserApiDeviceRequest({ baseUrl, deviceCode }) {
   const response = await fetch(`${baseUrl}/user-api-key/device/poll.json`, {
     method: "POST",
+    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ device_code: deviceCode })
   });
@@ -853,6 +855,7 @@ async function revokeUserApiKey({ baseUrl, userApiKey, userApiClientId }) {
   }
   const response = await fetch(`${baseUrl}/user-api-key/revoke`, {
     method: "POST",
+    redirect: "error",
     headers
   });
   if (!response.ok) {
@@ -940,7 +943,7 @@ async function fetchFaviconBlob(baseUrl) {
   const normalized = baseUrl.replace(/\/+$/, "");
   const faviconUrl = `${normalized}/favicon.ico`;
   try {
-    const response = await fetch(faviconUrl);
+    const response = await fetch(faviconUrl, { redirect: "error" });
     if (response.ok && isDecodableImageType(response.headers.get("content-type"))) {
       const blob = await response.blob();
       if (isUsableImageBlob(blob)) {
@@ -950,7 +953,7 @@ async function fetchFaviconBlob(baseUrl) {
   } catch {
   }
   try {
-    const response = await fetch(normalized);
+    const response = await fetch(normalized, { redirect: "error" });
     if (!response.ok) return null;
     const html = await response.text();
     const match = html.match(/<link[^>]*rel=["'][^"']*\bicon\b[^"']*["'][^>]*>/i);
@@ -958,8 +961,9 @@ async function fetchFaviconBlob(baseUrl) {
     const hrefMatch = match[0].match(/href=["']([^"']+)["']/i);
     if (!hrefMatch) return null;
     const href = hrefMatch[1];
-    const iconUrl = new URL(href, normalized).toString();
-    const iconResponse = await fetch(iconUrl);
+    const iconUrl = new URL(href, `${normalized}/`);
+    if (iconUrl.origin !== new URL(normalized).origin) return null;
+    const iconResponse = await fetch(iconUrl, { redirect: "error" });
     if (!iconResponse.ok) return null;
     if (!isDecodableImageType(iconResponse.headers.get("content-type"))) return null;
     const iconBlob = await iconResponse.blob();
@@ -979,14 +983,14 @@ async function blobToDataUrl(blob) {
   const mimeType = blob.type || "image/png";
   return `data:${mimeType};base64,${base64}`;
 }
-async function updateActionIconForProfile(profile, useFavicon) {
+async function updateActionIconForProfile(profile, useFavicon, allowHttp = false) {
   if (!isProfileConnected(profile)) {
     await chrome.action.setIcon({ imageData: createFallbackImageDataMap(false) });
     await chrome.action.setTitle({ title: "Clip To Discourse - copy Markdown or connect a forum" });
     return;
   }
   await chrome.action.setTitle({ title: "Clip To Discourse" });
-  if (!useFavicon) {
+  if (!useFavicon || /^http:/i.test(profile.baseUrl) && !allowHttp) {
     await chrome.action.setIcon({ imageData: createFallbackImageDataMap() });
     return;
   }

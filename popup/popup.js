@@ -64,7 +64,7 @@ const resetTagSuggestions = attachTagAutocomplete({
     if (!isProfileConnected(currentProfile)) {
       throw new Error("Connect a profile to load tag suggestions, or enter tags manually.");
     }
-    if (currentProfile.baseUrl.startsWith("http:") && !allowHttp) {
+    if (/^http:/i.test(currentProfile.baseUrl) && !allowHttp) {
       throw new Error("Enable Allow HTTP in Settings to load tags from this site, or enter tags manually.");
     }
     return listTags({ ...currentProfile, signal });
@@ -103,7 +103,7 @@ function updateTopicTitle() {
   topicStatus.textContent = "";
   if (topicField.classList.contains("hidden") || !topicInput.value.trim() || !isProfileConnected(currentProfile)) return;
   const profile = currentProfile;
-  if (profile.baseUrl.startsWith("http:") && !allowHttp) return;
+  if (/^http:/i.test(profile.baseUrl) && !allowHttp) return;
   let id;
   try {
     id = topicIdFromInput(topicInput.value, profile.baseUrl);
@@ -167,7 +167,7 @@ async function loadCategories() {
   if (!isProfileConnected(currentProfile) || categoriesLoadedForProfileId === currentProfile.id) {
     return;
   }
-  if (currentProfile.baseUrl.startsWith("http:") && !allowHttp) {
+  if (/^http:/i.test(currentProfile.baseUrl) && !allowHttp) {
     categoryStatus.textContent = "HTTP is disabled. Use HTTPS or check Settings.";
     return;
   }
@@ -329,7 +329,7 @@ async function showPreview() {
 // The action icon is cosmetic; never let it break the clip form.
 async function refreshActionIcon() {
   try {
-    await updateActionIconForProfile(currentProfile, useFaviconForIcon);
+    await updateActionIconForProfile(currentProfile, useFaviconForIcon, allowHttp);
   } catch (error) {
     console.error("Failed to update action icon:", error);
   }
@@ -390,7 +390,7 @@ async function finishClip(copyOnly) {
       return;
     }
     if (!isProfileConnected(currentProfile)) throw new Error("Connect a forum in Settings to post.");
-    if (currentProfile.baseUrl.startsWith("http:") && !allowHttp) {
+    if (/^http:/i.test(currentProfile.baseUrl) && !allowHttp) {
       throw new Error("HTTP is disabled. Use HTTPS or check Settings.");
     }
     const destination = getSelectedValue("destination");
@@ -447,6 +447,7 @@ async function finishClip(copyOnly) {
     setStatus(error.message || "Failed to clip.", true);
   } finally {
     setFormEnabled(true);
+    statusEl.scrollIntoView?.({ block: "nearest" });
   }
 }
 
@@ -504,7 +505,7 @@ async function init() {
   setExtensionVersion();
   setStatus("Loading settings...");
   await loadSettings();
-  await refreshActionIcon();
+  void refreshActionIcon();
 
   // Check for selected text and show indicator
   try {

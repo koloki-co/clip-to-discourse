@@ -72,7 +72,7 @@ describe("updateActionIconForProfile", () => {
   it("uses and caches the destination favicon when enabled", async () => {
     await updateActionIconForProfile(profile, true);
 
-    expect(fetchMock).toHaveBeenCalledWith("https://forum.example.com/favicon.ico");
+    expect(fetchMock).toHaveBeenCalledWith("https://forum.example.com/favicon.ico", { redirect: "error" });
     expect(action.setIcon).toHaveBeenCalledWith({
       imageData: {
         16: { source: "favicon" },
@@ -134,6 +134,16 @@ describe("updateActionIconForProfile", () => {
     expect(action.setIcon).toHaveBeenCalledWith({
       imageData: { 16: { source: "fallback" }, 32: { source: "fallback" } }
     });
+  });
+
+  it("keeps favicon requests on the configured site and respects the HTTP preference", async () => {
+    await updateActionIconForProfile({ ...profile, baseUrl: "HTTP://forum.example.com" }, true);
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({
+      ok: true, text: async () => '<link rel="icon" href="https://cdn.example.com/favicon.png">'
+    });
+    await updateActionIconForProfile(profile, true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("uses the fallback icon without fetching when disabled", async () => {

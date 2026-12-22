@@ -328,7 +328,7 @@ export async function listTags({
 export async function checkUserApiVersion({ baseUrl }) {
   let response;
   try {
-    response = await fetch(`${baseUrl}/user-api-key/new`, { method: "HEAD" });
+    response = await fetch(`${baseUrl}/user-api-key/new`, { method: "HEAD", redirect: "error" });
   } catch (error) {
     throw new Error(`Could not reach ${baseUrl}: ${error.message}`, { cause: error });
   }
@@ -377,6 +377,7 @@ export async function createUserApiDeviceRequest({
 }) {
   const response = await fetch(`${baseUrl}/user-api-key/device.json`, {
     method: "POST",
+    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       application_name: applicationName,
@@ -415,6 +416,7 @@ export async function createUserApiDeviceRequest({
 export async function pollUserApiDeviceRequest({ baseUrl, deviceCode }) {
   const response = await fetch(`${baseUrl}/user-api-key/device/poll.json`, {
     method: "POST",
+    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ device_code: deviceCode })
   });
@@ -458,6 +460,7 @@ export async function revokeUserApiKey({ baseUrl, userApiKey, userApiClientId })
 
   const response = await fetch(`${baseUrl}/user-api-key/revoke`, {
     method: "POST",
+    redirect: "error",
     headers
   });
 

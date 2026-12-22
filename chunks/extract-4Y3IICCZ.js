@@ -3343,7 +3343,7 @@ function normalizeHeadings(doc) {
     if (level > lastLevel + 1) {
       const newLevel = lastLevel + 1;
       const replacement = doc.createElement(`h${newLevel}`);
-      replacement.innerHTML = el.innerHTML;
+      replacement.append(...el.childNodes);
       el.replaceWith(replacement);
       lastLevel = newLevel;
     } else {

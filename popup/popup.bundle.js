@@ -1,6 +1,6 @@
 import {
   attachTagAutocomplete
-} from "../chunks/chunk-LLBMLNZT.js";
+} from "../chunks/chunk-BHNQS4QF.js";
 import {
   clearRecent,
   recentClips,
@@ -27,7 +27,7 @@ import {
   setActiveProfile,
   topicIdFromInput,
   updateActionIconForProfile
-} from "../chunks/chunk-Q4SEXHAJ.js";
+} from "../chunks/chunk-26D7DDQA.js";
 import "../chunks/chunk-YLVDSGH3.js";
 
 // popup/draft.js
@@ -37,7 +37,7 @@ async function extractContent(page, style) {
     const selectionText = page.selectionText?.trim();
     if (!selectionText) throw new Error("Select text on the page and reopen the popup, or choose another style.");
     try {
-      const { htmlToMarkdown: htmlToMarkdown2, normalizeText: normalizeText2 } = await import("../chunks/extract-RUPZHXGZ.js");
+      const { htmlToMarkdown: htmlToMarkdown2, normalizeText: normalizeText2 } = await import("../chunks/extract-4Y3IICCZ.js");
       return {
         selectionText: normalizeText2(selectionText),
         selectionMarkdown: normalizeText2(htmlToMarkdown2(page.selectionHtml)) || selectionText
@@ -46,7 +46,7 @@ async function extractContent(page, style) {
       return { selectionText, selectionMarkdown: selectionText };
     }
   }
-  const { buildExcerpt, htmlToMarkdown, htmlToMarkdownFullPage, normalizeText } = await import("../chunks/extract-RUPZHXGZ.js");
+  const { buildExcerpt, htmlToMarkdown, htmlToMarkdownFullPage, normalizeText } = await import("../chunks/extract-4Y3IICCZ.js");
   if (style === CLIP_STYLES.EXCERPT) {
     return {
       excerptPlain: buildExcerpt(page.pageText),
@@ -62,7 +62,7 @@ async function prepareDraft(page, profile, style) {
   const title = normalizeTitle(page.title) || fallbackTitle();
   if (style === "discourse_post") {
     if (!page.post) throw new Error("Select text within one Discourse post first.");
-    const { htmlToMarkdown } = await import("../chunks/extract-RUPZHXGZ.js");
+    const { htmlToMarkdown } = await import("../chunks/extract-4Y3IICCZ.js");
     const { author, date, url, html } = page.post;
     const attribution = [author, date].filter(Boolean).join(", ");
     const quote = htmlToMarkdown(html).trim().replace(/^/gm, "> ");
@@ -143,7 +143,7 @@ var resetTagSuggestions = attachTagAutocomplete({
     if (!isProfileConnected(currentProfile)) {
       throw new Error("Connect a profile to load tag suggestions, or enter tags manually.");
     }
-    if (currentProfile.baseUrl.startsWith("http:") && !allowHttp) {
+    if (/^http:/i.test(currentProfile.baseUrl) && !allowHttp) {
       throw new Error("Enable Allow HTTP in Settings to load tags from this site, or enter tags manually.");
     }
     return listTags({ ...currentProfile, signal });
@@ -175,7 +175,7 @@ function updateTopicTitle() {
   topicStatus.textContent = "";
   if (topicField.classList.contains("hidden") || !topicInput.value.trim() || !isProfileConnected(currentProfile)) return;
   const profile = currentProfile;
-  if (profile.baseUrl.startsWith("http:") && !allowHttp) return;
+  if (/^http:/i.test(profile.baseUrl) && !allowHttp) return;
   let id;
   try {
     id = topicIdFromInput(topicInput.value, profile.baseUrl);
@@ -235,7 +235,7 @@ async function loadCategories() {
   if (!isProfileConnected(currentProfile) || categoriesLoadedForProfileId === currentProfile.id) {
     return;
   }
-  if (currentProfile.baseUrl.startsWith("http:") && !allowHttp) {
+  if (/^http:/i.test(currentProfile.baseUrl) && !allowHttp) {
     categoryStatus.textContent = "HTTP is disabled. Use HTTPS or check Settings.";
     return;
   }
@@ -375,7 +375,7 @@ async function showPreview() {
 }
 async function refreshActionIcon() {
   try {
-    await updateActionIconForProfile(currentProfile, useFaviconForIcon);
+    await updateActionIconForProfile(currentProfile, useFaviconForIcon, allowHttp);
   } catch (error) {
     console.error("Failed to update action icon:", error);
   }
@@ -426,7 +426,7 @@ async function finishClip(copyOnly) {
       return;
     }
     if (!isProfileConnected(currentProfile)) throw new Error("Connect a forum in Settings to post.");
-    if (currentProfile.baseUrl.startsWith("http:") && !allowHttp) {
+    if (/^http:/i.test(currentProfile.baseUrl) && !allowHttp) {
       throw new Error("HTTP is disabled. Use HTTPS or check Settings.");
     }
     const destination = getSelectedValue("destination");
@@ -477,6 +477,7 @@ async function finishClip(copyOnly) {
     setStatus(error.message || "Failed to clip.", true);
   } finally {
     setFormEnabled(true);
+    statusEl.scrollIntoView?.({ block: "nearest" });
   }
 }
 async function handleProfileChange() {
@@ -528,7 +529,7 @@ async function init() {
   setExtensionVersion();
   setStatus("Loading settings...");
   await loadSettings();
-  await refreshActionIcon();
+  void refreshActionIcon();
   try {
     const pageInfo = await getActiveTabInfo();
     document.getElementById("post-style").classList.toggle("hidden", !pageInfo.post);

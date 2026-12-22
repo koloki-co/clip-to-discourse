@@ -1,6 +1,6 @@
 import {
   parseTags
-} from "./chunk-Q4SEXHAJ.js";
+} from "./chunk-26D7DDQA.js";
 
 // shared/tag-autocomplete.js
 var MAX_SUGGESTIONS = 30;

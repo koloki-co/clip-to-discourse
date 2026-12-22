@@ -162,6 +162,23 @@ test("suggests default tags only for the saved connection", async ({ extension, 
   expect(mockDiscourse.requests.filter(({ path }) => path.endsWith("/tags.json"))).toHaveLength(1);
 });
 
+test("changing forum clears credentials and destinations in the form only", async ({ extension, mockDiscourse, page }) => {
+  const profile = connectedAdminProfile({
+    baseUrl: mockDiscourse.baseUrl, overrides: { defaultTopicId: "345", userApiKey: "test-only" }
+  });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, allowHttp: true });
+  await page.goto(extension.optionsUrl);
+  await expect(page.locator("#apiKey")).toHaveValue(profile.apiKey);
+  await page.locator("#baseUrl").fill(mockDiscourse.alternate.baseUrl);
+  for (const id of ["apiKey", "userApiKey", "defaultTopicId", "defaultCategoryId"]) {
+    await expect(page.locator(`#${id}`)).toHaveValue("");
+  }
+  await page.getByRole("combobox", { name: /Default Category/ }).click();
+  await page.getByRole("button", { name: "Test Connection" }).click();
+  expect(mockDiscourse.alternate.requests).toHaveLength(0);
+  expect((await extension.getStorage()).profiles[0].apiKey).toBe(profile.apiKey);
+});
+
 test("shows an actionable error when Discourse rejects the connection test", async ({
   extension,
   mockDiscourse,

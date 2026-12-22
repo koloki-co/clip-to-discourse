@@ -35,13 +35,12 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
   }
   try {
     const { activeProfile, allowHttp } = await getSettingsState();
-    if (activeProfile.baseUrl.startsWith("http:") && !allowHttp) {
+    if (/^http:/i.test(activeProfile.baseUrl) && !allowHttp) {
       throw new Error("HTTP is disabled. Use HTTPS or check Settings.");
     }
     await clipTabWithProfileDefaults(tab, activeProfile);
     await showClipResultBadge(tab.id, BADGE_SUCCESS);
-  } catch (error) {
-    console.error("Failed to clip with default settings:", error);
+  } catch {
     await showClipResultBadge(tab.id, BADGE_ERROR);
   }
 });
@@ -68,7 +67,7 @@ async function createContextMenus() {
 
 async function refreshActionIcon() {
   const state = await getSettingsState();
-  await updateActionIconForProfile(state.activeProfile, state.useFaviconForIcon);
+  await updateActionIconForProfile(state.activeProfile, state.useFaviconForIcon, state.allowHttp);
 }
 
 // Handle context menu clicks by opening the popup

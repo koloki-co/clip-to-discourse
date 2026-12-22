@@ -109,7 +109,7 @@ async function fetchFaviconBlob(baseUrl) {
   const normalized = baseUrl.replace(/\/+$/, "");
   const faviconUrl = `${normalized}/favicon.ico`;
   try {
-    const response = await fetch(faviconUrl);
+    const response = await fetch(faviconUrl, { redirect: "error" });
     if (response.ok && isDecodableImageType(response.headers.get("content-type"))) {
       const blob = await response.blob();
       if (isUsableImageBlob(blob)) {
@@ -121,7 +121,7 @@ async function fetchFaviconBlob(baseUrl) {
   }
 
   try {
-    const response = await fetch(normalized);
+    const response = await fetch(normalized, { redirect: "error" });
     if (!response.ok) return null;
     const html = await response.text();
     const match = html.match(/<link[^>]*rel=["'][^"']*\bicon\b[^"']*["'][^>]*>/i);
@@ -129,8 +129,9 @@ async function fetchFaviconBlob(baseUrl) {
     const hrefMatch = match[0].match(/href=["']([^"']+)["']/i);
     if (!hrefMatch) return null;
     const href = hrefMatch[1];
-    const iconUrl = new URL(href, normalized).toString();
-    const iconResponse = await fetch(iconUrl);
+    const iconUrl = new URL(href, `${normalized}/`);
+    if (iconUrl.origin !== new URL(normalized).origin) return null;
+    const iconResponse = await fetch(iconUrl, { redirect: "error" });
     if (!iconResponse.ok) return null;
     if (!isDecodableImageType(iconResponse.headers.get("content-type"))) return null;
     const iconBlob = await iconResponse.blob();
@@ -165,9 +166,10 @@ async function blobToDataUrl(blob) {
  * degrades to the fallback icon rather than throwing.
  * @param {object} profile - A profile as returned by `getSettingsState` in `shared/settings.js`.
  * @param {boolean} useFavicon - Whether to attempt using the site's favicon (the `useFaviconForIcon` global setting).
+ * @param {boolean} allowHttp - Explicit opt-in for plaintext connections.
  * @returns {Promise<void>}
  */
-export async function updateActionIconForProfile(profile, useFavicon) {
+export async function updateActionIconForProfile(profile, useFavicon, allowHttp = false) {
   if (!isProfileConnected(profile)) {
     await chrome.action.setIcon({ imageData: createFallbackImageDataMap(false) });
     await chrome.action.setTitle({ title: "Clip To Discourse - copy Markdown or connect a forum" });
@@ -175,7 +177,7 @@ export async function updateActionIconForProfile(profile, useFavicon) {
   }
 
   await chrome.action.setTitle({ title: "Clip To Discourse" });
-  if (!useFavicon) {
+  if (!useFavicon || (/^http:/i.test(profile.baseUrl) && !allowHttp)) {
     await chrome.action.setIcon({ imageData: createFallbackImageDataMap() });
     return;
   }

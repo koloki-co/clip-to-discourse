@@ -213,7 +213,7 @@ summary {
   min-height: 24px;
 }
 
-.field input,
+.field input:not([type=checkbox]),
 .field textarea,
 .field select {
   width: 100%;
@@ -293,7 +293,10 @@ summary {
   font-size: 13px;
   color: var(--muted);
   min-height: 18px;
+  overflow-wrap: anywhere;
 }
+
+.status a { color: var(--accent); }
 
 .status.is-error, #length.is-error {
   color: var(--danger);

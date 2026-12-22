@@ -1,15 +1,19 @@
+import {
+  AUTH_METHODS
+} from "./chunk-37YLC7IY.js";
+
 // shared/recent.js
 async function fingerprint(value) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 async function sessionKey(profile) {
+  const credential = profile.authMethod === AUTH_METHODS.ADMIN_API_KEY ? [profile.apiUsername, profile.apiKey] : [profile.userApiKey, profile.userApiClientId];
   const account = await fingerprint(JSON.stringify([
     profile.id,
     profile.baseUrl,
     profile.authMethod,
-    profile.apiUsername,
-    profile.userApiKey || profile.apiKey
+    ...credential
   ]));
   return `recent-${account}`;
 }

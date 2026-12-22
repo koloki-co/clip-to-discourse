@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025 Marcus Baw / Koloki Ltd
 // SPDX-License-Identifier: GPL-3.0-only
 
-import { isProfileConnected } from "./settings.js";
+import { cacheProfileIcon, isProfileConnected } from "./settings.js";
 
 const CACHE_KEY = "faviconCache";
 const ICON_SIZES = [16, 32];
@@ -89,17 +89,11 @@ function createFallbackImageDataMap(isConnected = true) {
 }
 
 // Cache favicon data URLs locally to avoid re-fetching.
-async function getCachedDataUrl(profileId) {
+async function getCachedDataUrl(profile) {
   const data = await chrome.storage.local.get(CACHE_KEY);
-  const cache = data[CACHE_KEY] || {};
-  return cache[profileId];
-}
-
-async function setCachedDataUrl(profileId, dataUrl) {
-  const data = await chrome.storage.local.get(CACHE_KEY);
-  const cache = data[CACHE_KEY] || {};
-  cache[profileId] = dataUrl;
-  await chrome.storage.local.set({ [CACHE_KEY]: cache });
+  const entry = data[CACHE_KEY]?.[profile.id];
+  // Older entries contained just the image, with no associated forum.
+  return entry?.baseUrl === profile.baseUrl ? entry.dataUrl : undefined;
 }
 
 // Attempt /favicon.ico first, then fall back to parsing the homepage.
@@ -187,7 +181,7 @@ export async function updateActionIconForProfile(profile, useFavicon, allowHttp 
     return;
   }
 
-  const cachedDataUrl = await getCachedDataUrl(profile.id);
+  const cachedDataUrl = await getCachedDataUrl(profile);
   if (cachedDataUrl) {
     try {
       const imageData = await dataUrlToImageDataMap(cachedDataUrl);
@@ -218,5 +212,5 @@ export async function updateActionIconForProfile(profile, useFavicon, allowHttp 
 
   await chrome.action.setIcon({ imageData });
   const dataUrl = await blobToDataUrl(blob);
-  await setCachedDataUrl(profile.id, dataUrl);
+  await cacheProfileIcon(profile, dataUrl);
 }

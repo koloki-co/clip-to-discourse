@@ -106,6 +106,7 @@ const errors = {
 
 let profiles = [];
 let activeProfileId = "";
+let formBaseUrl = "";
 let useFaviconForIcon = false;
 let categoriesLoadedForProfileId = "";
 const resetDefaultTagSuggestions = attachTagAutocomplete({
@@ -403,6 +404,7 @@ function renderProfiles() {
 // Apply the active profile into the form fields.
 function fillProfileForm(profile) {
   fields.baseUrl.value = profile.baseUrl || "";
+  formBaseUrl = fields.baseUrl.value;
   setAuthMethod(profile.authMethod || AUTH_METHODS.USER_API);
   fields.apiUsername.value = profile.apiUsername || "";
   fields.apiKey.value = profile.apiKey || "";
@@ -784,8 +786,6 @@ async function handleConnectUserApi() {
       authMethod: AUTH_METHODS.USER_API,
       apiKey: fields.apiKey.value,
       apiUsername: fields.apiUsername.value,
-      ...(profiles.find(({ id }) => id === targetProfileId)?.baseUrl !== baseUrl
-        ? { defaultCategoryId: "", defaultTopicId: "" } : {}),
       userApiKey: decrypted.key,
       userApiClientId: clientId
     });
@@ -1098,12 +1098,16 @@ fields.baseUrl.addEventListener("input", refreshHttpWarning);
 fields.baseUrl.addEventListener("input", () => {
   // A saved credential or topic number belongs to its original forum.
   // Change the form only. Reloading Settings still restores the saved profile.
-  const saved = profiles.find(({ id }) => id === activeProfileId);
-  if (!saved?.baseUrl || saved.baseUrl === activeProfileCredentials().baseUrl) return;
+  const previousUrl = formBaseUrl;
+  formBaseUrl = activeProfileCredentials().baseUrl;
+  if (!previousUrl || previousUrl === formBaseUrl) return;
+  const hadConnection = fields.userApiKey.value || fields.apiKey.value || fields.apiUsername.value ||
+    fields.defaultCategoryId.value || fields.defaultTopicId.value || fields.defaultTags.value;
   fields.userApiKey.value = fields.apiKey.value = fields.apiUsername.value = "";
-  fields.userApiClientId.value = fields.defaultTopicId.value = "";
+  fields.userApiClientId.value = fields.defaultTopicId.value = fields.defaultTags.value = "";
   categoriesLoadedForProfileId = "";
   setDefaultCategoryOptions([]);
+  if (!hadConnection) return;
   defaultCategoryStatus.textContent = "Connect this forum to load categories.";
   refreshUserApiControls();
   setStatus("Forum address changed. Reconnect and choose a destination, or reload to keep the saved settings.");

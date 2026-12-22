@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Marcus Baw / Koloki Ltd
 // SPDX-License-Identifier: GPL-3.0-only
 
+import { AUTH_METHODS } from "./constants.js";
+
 // Session storage is cleared on restart. Keep only fingerprints of the
 // source URL and connection, plus IDs for the recent destination picker.
 async function fingerprint(value) {
@@ -9,8 +11,10 @@ async function fingerprint(value) {
 }
 
 async function sessionKey(profile) {
+  const credential = profile.authMethod === AUTH_METHODS.ADMIN_API_KEY
+    ? [profile.apiUsername, profile.apiKey] : [profile.userApiKey, profile.userApiClientId];
   const account = await fingerprint(JSON.stringify([
-    profile.id, profile.baseUrl, profile.authMethod, profile.apiUsername, profile.userApiKey || profile.apiKey
+    profile.id, profile.baseUrl, profile.authMethod, ...credential
   ]));
   return `recent-${account}`;
 }

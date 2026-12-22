@@ -339,20 +339,46 @@ export async function setActiveProfile(profileId) {
   });
 }
 
+// A delayed icon fetch must not restore the old forum after a change or deletion.
+export async function cacheProfileIcon(profile, dataUrl) {
+  await withProfilesLock(async () => {
+    const { profiles, faviconCache = {} } = await chrome.storage.local.get(["profiles", "faviconCache"]);
+    if (!profiles?.some(({ id, baseUrl }) => id === profile.id && baseUrl === profile.baseUrl)) return;
+    faviconCache[profile.id] = { baseUrl: profile.baseUrl, dataUrl };
+    await chrome.storage.local.set({ faviconCache });
+  });
+}
+
+async function withoutProfileIcon(profileId) {
+  const { faviconCache = {} } = await chrome.storage.local.get("faviconCache");
+  delete faviconCache[profileId];
+  return faviconCache;
+}
+
 // Write a merged profile update. Must be called under the lock.
 async function writeProfileUpdate(state, profileId, partial) {
+  const changedForum = Object.hasOwn(partial, "baseUrl") &&
+    normalizeBaseUrl(partial.baseUrl) !== state.profiles.find(({ id }) => id === profileId).baseUrl;
   const updatedProfiles = state.profiles.map((profile) => {
     if (profile.id !== profileId) {
       return profile;
     }
+    // Authorising or revoking can save a partial profile. Never inherit
+    // credentials or posting defaults from a different forum in storage.
     return normalizeProfile({
       ...profile,
+      ...(changedForum ? {
+        apiUsername: "", apiKey: "", userApiKey: "", userApiClientId: "",
+        defaultCategoryId: "", defaultTopicId: "", defaultTags: ""
+      } : {}),
       ...partial,
       id: profile.id
     });
   });
 
-  await chrome.storage.local.set({ profiles: updatedProfiles });
+  const updates = { profiles: updatedProfiles };
+  if (changedForum) updates.faviconCache = await withoutProfileIcon(profileId);
+  await chrome.storage.local.set(updates);
 }
 
 /**
@@ -452,6 +478,7 @@ export async function deleteProfile(profileId) {
       ? state.activeProfileId
       : profiles[0].id;
 
-    await chrome.storage.local.set({ profiles, activeProfileId });
+    const faviconCache = await withoutProfileIcon(profileId);
+    await chrome.storage.local.set({ profiles, activeProfileId, faviconCache });
   });
 }

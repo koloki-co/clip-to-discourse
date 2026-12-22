@@ -4,6 +4,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import {
   getSettingsState,
+  cacheProfileIcon,
   setActiveProfile,
   saveActiveProfile,
   saveProfile,
@@ -346,6 +347,26 @@ describe("Chrome Storage Configuration", () => {
       expect(mockLocal.profiles.every((profile) => !profile.userApiKey)).toBe(true);
     });
 
+    it("keeps defaults on reauthorisation but drops stale forum data on a partial address change", async () => {
+      const old = {
+        apiUsername: "old", apiKey: "dummy-1", userApiKey: "dummy-2", userApiClientId: "old-client",
+        defaultTopicId: "10", defaultCategoryId: "1", defaultTags: "old-tag"
+      };
+      await saveProfile("profile-1", old);
+      const forum = mockLocal.profiles[0];
+      await cacheProfileIcon(forum, "data:image/png;base64,AQID");
+      await saveProfile("profile-1", { baseUrl: "https://forum1.example.com/" });
+      expect(mockLocal.faviconCache[forum.id]).toBeDefined();
+      expect(mockLocal.profiles[0]).toMatchObject(old);
+      await saveProfile("profile-1", { baseUrl: "https://forum3.example.com", userApiKey: "dummy-3" });
+      await cacheProfileIcon(forum, "data:image/png;base64,AQID");
+      expect(mockLocal.faviconCache[forum.id]).toBeUndefined();
+      expect(mockLocal.profiles[0]).toMatchObject({
+        apiUsername: "", apiKey: "", userApiKey: "dummy-3", userApiClientId: "",
+        defaultTopicId: "", defaultCategoryId: "", defaultTags: ""
+      });
+    });
+
     it("stores and trims default tags", async () => {
       await saveProfile("profile-1", { defaultTags: "  research, reading-list  " });
 
@@ -364,8 +385,10 @@ describe("Chrome Storage Configuration", () => {
     });
 
     it("removes profile from storage", async () => {
+      mockLocal.faviconCache = { "profile-1": "keep", "profile-2": "drop" };
       await deleteProfile("profile-2");
 
+      expect(mockLocal.faviconCache).toEqual({ "profile-1": "keep" });
       expect(mockLocal.profiles).toHaveLength(1);
       expect(mockLocal.profiles[0].id).toBe("profile-1");
     });

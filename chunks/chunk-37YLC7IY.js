@@ -463,18 +463,43 @@ async function setActiveProfile(profileId) {
     await chrome.storage.local.set({ activeProfileId: profileId });
   });
 }
+async function cacheProfileIcon(profile, dataUrl) {
+  await withProfilesLock(async () => {
+    const { profiles, faviconCache = {} } = await chrome.storage.local.get(["profiles", "faviconCache"]);
+    if (!profiles?.some(({ id, baseUrl }) => id === profile.id && baseUrl === profile.baseUrl)) return;
+    faviconCache[profile.id] = { baseUrl: profile.baseUrl, dataUrl };
+    await chrome.storage.local.set({ faviconCache });
+  });
+}
+async function withoutProfileIcon(profileId) {
+  const { faviconCache = {} } = await chrome.storage.local.get("faviconCache");
+  delete faviconCache[profileId];
+  return faviconCache;
+}
 async function writeProfileUpdate(state, profileId, partial) {
+  const changedForum = Object.hasOwn(partial, "baseUrl") && normalizeBaseUrl(partial.baseUrl) !== state.profiles.find(({ id }) => id === profileId).baseUrl;
   const updatedProfiles = state.profiles.map((profile) => {
     if (profile.id !== profileId) {
       return profile;
     }
     return normalizeProfile({
       ...profile,
+      ...changedForum ? {
+        apiUsername: "",
+        apiKey: "",
+        userApiKey: "",
+        userApiClientId: "",
+        defaultCategoryId: "",
+        defaultTopicId: "",
+        defaultTags: ""
+      } : {},
       ...partial,
       id: profile.id
     });
   });
-  await chrome.storage.local.set({ profiles: updatedProfiles });
+  const updates = { profiles: updatedProfiles };
+  if (changedForum) updates.faviconCache = await withoutProfileIcon(profileId);
+  await chrome.storage.local.set(updates);
 }
 async function saveProfile(profileId, partial) {
   await withProfilesLock(async () => {
@@ -519,7 +544,8 @@ async function deleteProfile(profileId) {
     }
     const profiles = state.profiles.filter((profile) => profile.id !== profileId);
     const activeProfileId = profiles.some((profile) => profile.id === state.activeProfileId) ? state.activeProfileId : profiles[0].id;
-    await chrome.storage.local.set({ profiles, activeProfileId });
+    const faviconCache = await withoutProfileIcon(profileId);
+    await chrome.storage.local.set({ profiles, activeProfileId, faviconCache });
   });
 }
 
@@ -928,16 +954,10 @@ function createFallbackImageDataMap(isConnected = true) {
   });
   return imageDataMap;
 }
-async function getCachedDataUrl(profileId) {
+async function getCachedDataUrl(profile) {
   const data = await chrome.storage.local.get(CACHE_KEY);
-  const cache = data[CACHE_KEY] || {};
-  return cache[profileId];
-}
-async function setCachedDataUrl(profileId, dataUrl) {
-  const data = await chrome.storage.local.get(CACHE_KEY);
-  const cache = data[CACHE_KEY] || {};
-  cache[profileId] = dataUrl;
-  await chrome.storage.local.set({ [CACHE_KEY]: cache });
+  const entry = data[CACHE_KEY]?.[profile.id];
+  return entry?.baseUrl === profile.baseUrl ? entry.dataUrl : void 0;
 }
 async function fetchFaviconBlob(baseUrl) {
   const normalized = baseUrl.replace(/\/+$/, "");
@@ -998,7 +1018,7 @@ async function updateActionIconForProfile(profile, useFavicon, allowHttp = false
     await chrome.action.setIcon({ imageData: createFallbackImageDataMap() });
     return;
   }
-  const cachedDataUrl = await getCachedDataUrl(profile.id);
+  const cachedDataUrl = await getCachedDataUrl(profile);
   if (cachedDataUrl) {
     try {
       const imageData2 = await dataUrlToImageDataMap(cachedDataUrl);
@@ -1021,7 +1041,7 @@ async function updateActionIconForProfile(profile, useFavicon, allowHttp = false
   }
   await chrome.action.setIcon({ imageData });
   const dataUrl = await blobToDataUrl(blob);
-  await setCachedDataUrl(profile.id, dataUrl);
+  await cacheProfileIcon(profile, dataUrl);
 }
 
 export {

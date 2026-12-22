@@ -1,11 +1,11 @@
 import {
   attachTagAutocomplete
-} from "../chunks/chunk-BHNQS4QF.js";
+} from "../chunks/chunk-PLAG54C2.js";
 import {
   clearRecent,
   recentClips,
   rememberClip
-} from "../chunks/chunk-2XXJYYVB.js";
+} from "../chunks/chunk-UFZWETXG.js";
 import {
   CLIP_STYLES,
   DESTINATIONS,
@@ -27,7 +27,7 @@ import {
   setActiveProfile,
   topicIdFromInput,
   updateActionIconForProfile
-} from "../chunks/chunk-26D7DDQA.js";
+} from "../chunks/chunk-37YLC7IY.js";
 import "../chunks/chunk-YLVDSGH3.js";
 
 // popup/draft.js
@@ -491,7 +491,7 @@ async function handleProfileChange() {
     await setActiveProfile(selectedId);
     await loadSettings();
     await refreshRecent();
-    await refreshActionIcon();
+    void refreshActionIcon();
     setStatus("");
   } catch {
     setStatus("Could not switch profiles. Reopen the popup and try again.", true);

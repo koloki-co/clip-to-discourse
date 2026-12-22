@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import http from "node:http";
+import { publicEncrypt } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const longFixtureText = "Full-page fixture content gives Readability enough prose to retain the article body. ".repeat(12);
@@ -37,6 +38,8 @@ function close(server) {
 
 export async function startMockDiscourse() {
   const requests = [];
+  let devicePayload;
+  let approved = false;
   let connectionResponse = {
     status: 200,
     body: { current_user: { username: "e2e-user" } }
@@ -105,6 +108,31 @@ export async function startMockDiscourse() {
       response.setHeader("Auth-Api-Version", "4");
       response.setHeader("Auth-Api-Device-Code", "true");
       response.end();
+      return;
+    }
+    if (request.method === "POST" && url.pathname === "/user-api-key/device.json") {
+      approved = false;
+      const grant = JSON.stringify({ key: "test-only-user-key", nonce: body.nonce });
+      devicePayload = publicEncrypt(body.public_key, Buffer.from(grant)).toString("base64");
+      response.end(JSON.stringify({
+        device_code: "fixture-device", user_code: "TEST-CODE", interval: 1,
+        verification_uri: `http://127.0.0.1:${server.address().port}/activate`
+      }));
+      return;
+    }
+    if (request.method === "GET" && url.pathname === "/activate") {
+      response.setHeader("Content-Type", "text/html");
+      response.end('<form action="/approve"><button>Approve test device</button></form>');
+      return;
+    }
+    if (request.method === "GET" && url.pathname === "/approve") {
+      approved = true;
+      response.end("{}");
+      return;
+    }
+    if (request.method === "POST" && url.pathname === "/user-api-key/device/poll.json") {
+      response.end(JSON.stringify(approved && body.device_code === "fixture-device"
+        ? { status: "authorized", payload: devicePayload } : { status: "authorization_pending" }));
       return;
     }
 

@@ -1,6 +1,6 @@
 import {
   attachTagAutocomplete
-} from "../chunks/chunk-BHNQS4QF.js";
+} from "../chunks/chunk-PLAG54C2.js";
 import {
   AUTH_METHODS,
   CLIP_STYLES,
@@ -23,7 +23,7 @@ import {
   testConnection,
   topicIdFromInput,
   updateActionIconForProfile
-} from "../chunks/chunk-26D7DDQA.js";
+} from "../chunks/chunk-37YLC7IY.js";
 import "../chunks/chunk-YLVDSGH3.js";
 
 // shared/user-api-crypto.js
@@ -147,6 +147,7 @@ var errors = {
 };
 var profiles = [];
 var activeProfileId = "";
+var formBaseUrl = "";
 var useFaviconForIcon = false;
 var categoriesLoadedForProfileId = "";
 var resetDefaultTagSuggestions = attachTagAutocomplete({
@@ -390,6 +391,7 @@ function renderProfiles() {
 }
 function fillProfileForm(profile) {
   fields.baseUrl.value = profile.baseUrl || "";
+  formBaseUrl = fields.baseUrl.value;
   setAuthMethod(profile.authMethod || AUTH_METHODS.USER_API);
   fields.apiUsername.value = profile.apiUsername || "";
   fields.apiKey.value = profile.apiKey || "";
@@ -725,7 +727,6 @@ async function handleConnectUserApi() {
       authMethod: AUTH_METHODS.USER_API,
       apiKey: fields.apiKey.value,
       apiUsername: fields.apiUsername.value,
-      ...profiles.find(({ id }) => id === targetProfileId)?.baseUrl !== baseUrl ? { defaultCategoryId: "", defaultTopicId: "" } : {},
       userApiKey: decrypted.key,
       userApiClientId: clientId
     });
@@ -1007,12 +1008,15 @@ revokeUserApiButton.addEventListener("click", handleRevokeUserApi);
 fields.defaultCategoryId.addEventListener("pointerdown", loadDefaultCategories);
 fields.baseUrl.addEventListener("input", refreshHttpWarning);
 fields.baseUrl.addEventListener("input", () => {
-  const saved = profiles.find(({ id }) => id === activeProfileId);
-  if (!saved?.baseUrl || saved.baseUrl === activeProfileCredentials().baseUrl) return;
+  const previousUrl = formBaseUrl;
+  formBaseUrl = activeProfileCredentials().baseUrl;
+  if (!previousUrl || previousUrl === formBaseUrl) return;
+  const hadConnection = fields.userApiKey.value || fields.apiKey.value || fields.apiUsername.value || fields.defaultCategoryId.value || fields.defaultTopicId.value || fields.defaultTags.value;
   fields.userApiKey.value = fields.apiKey.value = fields.apiUsername.value = "";
-  fields.userApiClientId.value = fields.defaultTopicId.value = "";
+  fields.userApiClientId.value = fields.defaultTopicId.value = fields.defaultTags.value = "";
   categoriesLoadedForProfileId = "";
   setDefaultCategoryOptions([]);
+  if (!hadConnection) return;
   defaultCategoryStatus.textContent = "Connect this forum to load categories.";
   refreshUserApiControls();
   setStatus("Forum address changed. Reconnect and choose a destination, or reload to keep the saved settings.");

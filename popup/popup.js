@@ -463,7 +463,7 @@ async function handleProfileChange() {
     await setActiveProfile(selectedId);
     await loadSettings();
     await refreshRecent();
-    await refreshActionIcon();
+    void refreshActionIcon();
     setStatus("");
   } catch {
     setStatus("Could not switch profiles. Reopen the popup and try again.", true);

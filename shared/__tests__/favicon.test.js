@@ -50,7 +50,7 @@ beforeEach(() => {
   vi.stubGlobal("chrome", {
     storage: {
       local: {
-        get: vi.fn(async () => ({ faviconCache: cache })),
+        get: vi.fn(async () => ({ faviconCache: cache, profiles: [profile] })),
         set: vi.fn(async (items) => {
           cache = items.faviconCache;
         })
@@ -80,7 +80,13 @@ describe("updateActionIconForProfile", () => {
       }
     });
     expect(action.setTitle).toHaveBeenCalledWith({ title: "Clip To Discourse" });
-    expect(cache[profile.id]).toBe("data:image/png;base64,AQID");
+    expect(cache[profile.id]).toEqual({ baseUrl: profile.baseUrl, dataUrl: "data:image/png;base64,AQID" });
+  });
+
+  it("refetches the icon when a profile moves to another forum", async () => {
+    await updateActionIconForProfile(profile, true);
+    await updateActionIconForProfile({ ...profile, baseUrl: "https://other.example" }, true);
+    expect(fetchMock).toHaveBeenLastCalledWith("https://other.example/favicon.ico", { redirect: "error" });
   });
 
   // Regression: createImageBitmap cannot decode SVG blobs in Chromium, and

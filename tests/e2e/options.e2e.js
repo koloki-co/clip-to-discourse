@@ -116,6 +116,25 @@ test("renames, duplicates, and confirms deletion of profiles", async ({ extensio
   expect(storage.profiles[0].name).toBe("Research archive");
 });
 
+test("connects a fresh profile with User API device approval", async ({ context, extension, mockDiscourse, page }) => {
+  await page.goto(extension.optionsUrl);
+  await page.getByLabel("Discourse BaseURL").fill(mockDiscourse.baseUrl);
+  await page.locator("#allowHttp").check();
+  const activation = context.waitForEvent("page");
+  await page.getByRole("button", { name: "Authorize Clip To Discourse" }).click();
+  await expect(page.locator("#userApiDeviceCode")).toHaveText("TEST-CODE");
+  expect((await extension.getStorage()).profiles[0].userApiKey).toBeFalsy();
+  const forum = await activation;
+  await expect(forum).toHaveURL(`${mockDiscourse.baseUrl}/activate`);
+  await forum.getByRole("button", { name: "Approve test device" }).click();
+  await expect(page.locator("#userApiStatus")).toContainText("Connected as @e2e-user");
+  const [profile] = (await extension.getStorage()).profiles;
+  expect(profile).toMatchObject({ baseUrl: mockDiscourse.baseUrl, userApiKey: "test-only-user-key" });
+  const verified = mockDiscourse.requests.find(({ path }) => path === "/session/current.json");
+  expect(verified.headers["user-api-key"]).toBe(profile.userApiKey);
+  expect(verified.headers["user-api-client-id"]).toBe(profile.userApiClientId);
+});
+
 test("loads visible categories and tests the configured connection", async ({
   extension,
   mockDiscourse,
@@ -164,18 +183,23 @@ test("suggests default tags only for the saved connection", async ({ extension, 
 
 test("changing forum clears credentials and destinations in the form only", async ({ extension, mockDiscourse, page }) => {
   const profile = connectedAdminProfile({
-    baseUrl: mockDiscourse.baseUrl, overrides: { defaultTopicId: "345", userApiKey: "test-only" }
+    baseUrl: mockDiscourse.baseUrl, overrides: { defaultTopicId: "345", userApiKey: "test-only", defaultTags: "private" }
   });
   await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, allowHttp: true });
   await page.goto(extension.optionsUrl);
   await expect(page.locator("#apiKey")).toHaveValue(profile.apiKey);
   await page.locator("#baseUrl").fill(mockDiscourse.alternate.baseUrl);
-  for (const id of ["apiKey", "userApiKey", "defaultTopicId", "defaultCategoryId"]) {
+  for (const id of ["apiKey", "userApiKey", "defaultTopicId", "defaultCategoryId", "defaultTags"]) {
     await expect(page.locator(`#${id}`)).toHaveValue("");
   }
   await page.getByRole("combobox", { name: /Default Category/ }).click();
   await page.getByRole("button", { name: "Test Connection" }).click();
   expect(mockDiscourse.alternate.requests).toHaveLength(0);
+  // Unsaved credentials belong to the address they were entered against too.
+  await page.locator("#apiUsername").fill("test-user");
+  await page.locator("#apiKey").fill("temporary-key");
+  await page.locator("#baseUrl").fill(profile.baseUrl);
+  await expect(page.locator("#apiKey")).toHaveValue("");
   expect((await extension.getStorage()).profiles[0].apiKey).toBe(profile.apiKey);
 });
 
@@ -218,7 +242,7 @@ test("caches the destination favicon when the toolbar setting is enabled", async
   await expect(page.getByRole("status").last()).toContainText("Settings saved");
   await expect.poll(async () => {
     const storage = await extension.getStorage();
-    return storage.faviconCache?.[profile.id] || "";
+    return storage.faviconCache?.[profile.id]?.dataUrl || "";
   }).toMatch(/^data:image\/png;base64,/);
 
   expect(mockDiscourse.requests.some((request) => request.path === "/favicon.ico")).toBe(true);

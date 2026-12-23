@@ -29,4 +29,4 @@ Check the selected profile and open the category list to load it. A topic link m
 
 Check required tags, title length, duplicate titles and posting permissions. A `401` usually means you need to reconnect. For `403`, check account access and API scopes. For `429`, wait before retrying. If the response was interrupted, first look on the forum to avoid posting twice.
 
-Still stuck? [Open an issue](https://github.com/koloki-co/clip-to-discourse-chromium-extension/issues) with the browser and extension versions, steps and a public example. Remove private links, API keys, device codes and account details. [Report a security issue privately](https://github.com/koloki-co/clip-to-discourse-chromium-extension/security/advisories/new).
+Still stuck? [Open an issue](https://github.com/koloki-co/clip-to-discourse/issues) with the browser and extension versions, steps and a public example. Remove private links, API keys, device codes and account details. [Report a security issue privately](https://github.com/koloki-co/clip-to-discourse/security/policy).

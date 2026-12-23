@@ -1,13 +1,11 @@
 <!-- SPDX-FileCopyrightText: 2025 Marcus Baw / Koloki Ltd -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
-# Clip To Discourse Chromium Extension
+# Clip To Discourse
 
 ## Overview
 
-Clip to Discourse converts web content to Markdown in the browser. Copying requires no connection. Posting sends the clip directly to the configured Discourse site with the user's credentials.
-
-
+[Clip To Discourse](https://clip.koloki.co/) converts web content to Markdown in the browser. Copying requires no connection. Posting sends the clip directly to the configured Discourse site with the user's credentials.
 
 ### Separation Of Concerns
 

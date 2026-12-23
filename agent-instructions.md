@@ -3,7 +3,7 @@
 
 # Agent Instructions
 
-Clip to Discourse is a Manifest V3 Chromium extension that sends user-selected web content directly from the browser to a configured Discourse instance. It has no intermediary service and must not introduce one without an explicit product decision.
+[Clip To Discourse](https://clip.koloki.co/) is a Manifest V3 browser extension that sends user-selected web content directly to a configured Discourse instance. It has no intermediary service and must not introduce one without an explicit product decision.
 
 ## Read First
 

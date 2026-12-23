@@ -132,7 +132,7 @@ const resetDefaultTagSuggestions = attachTagAutocomplete({
 });
 
 const USER_API_SCOPES = "read,write";
-const USER_API_APPLICATION_NAME = "Clip To Discourse Chromium Extension";
+const USER_API_APPLICATION_NAME = "Clip To Discourse";
 
 function createUserApiClientId() {
   if (typeof crypto !== "undefined" && crypto.randomUUID) {

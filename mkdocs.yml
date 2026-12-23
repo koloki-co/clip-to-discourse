@@ -5,8 +5,8 @@ site_name: Clip To Discourse
 site_description: Copy a web page as Markdown or save it to a Discourse forum as a topic or reply.
 site_author: Koloki Ltd
 site_url: https://clip.koloki.co/
-repo_url: https://github.com/koloki-co/clip-to-discourse-chromium-extension
-repo_name: koloki-co/clip-to-discourse-chromium-extension
+repo_url: https://github.com/koloki-co/clip-to-discourse
+repo_name: koloki-co/clip-to-discourse
 edit_uri: edit/main/docs/
 copyright: Copyright Marcus Baw / Koloki Ltd
 theme:

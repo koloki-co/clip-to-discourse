@@ -41,7 +41,7 @@ No. All the code that Clip To Discourse runs, including the libraries that extra
 
 ## Privacy policy URL
 
-https://github.com/koloki-co/clip-to-discourse-chromium-extension/blob/main/docs/privacy.md
+https://clip.koloki.co/privacy/
 
 ## Before submission (R06)
 

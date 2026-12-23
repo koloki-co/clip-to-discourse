@@ -19,7 +19,7 @@ git push --follow-tags origin main
 `commit-and-tag-version` bumps `package.json`, `package-lock.json`, and
 `manifest.json` together, so `npm run version:check` keeps passing.
 
-Once the version changes, run `s/export-store` with Playwright Chromium, `rsvg-convert` and ImageMagick 7 installed. Check the popup version in the new screenshots and review the [store images](https://github.com/koloki-co/clip-to-discourse-chromium-extension/blob/main/chrome-web-store-listing.md#store-artwork) before approving submission.
+Once the version changes, run `s/export-store` with Playwright Chromium, `rsvg-convert` and ImageMagick 7 installed. Check the popup version in the new screenshots and review the [store images](https://github.com/koloki-co/clip-to-discourse/blob/main/chrome-web-store-listing.md#store-artwork) before approving submission.
 
 Keep the direct `conventional-changelog-conventionalcommits` version aligned with `commit-and-tag-version` so the preset loader can find a single installed copy. Run `npm run release:dry` after upgrading either package.
 

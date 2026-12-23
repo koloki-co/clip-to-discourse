@@ -1,6 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Clip To Discourse",
+  "homepage_url": "https://clip.koloki.co/",
   "version": "0.22.0",
   "description": "Save links, articles and selected text to Discourse as topics or replies, or copy Markdown without an account.",
   "icons": {

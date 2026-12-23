@@ -3,6 +3,22 @@
 
 import { connectedAdminProfile, expect, test } from "./extension-fixtures.js";
 
+test("the popup and Settings link to the packaged homepage and source", async ({ extension, page }) => {
+  const homepage = await extension.serviceWorker.evaluate(() => chrome.runtime.getManifest().homepage_url);
+  expect(homepage).toBe("https://clip.koloki.co/");
+  for (const url of [extension.optionsUrl, extension.popupUrl]) {
+    await page.goto(url);
+    const footer = page.locator("footer");
+    await expect(footer.getByRole("link", { name: "Clip To Discourse" })).toHaveAttribute("href", homepage);
+    await expect(footer.getByRole("link", { name: "GitHub" })).toHaveAttribute("href", "https://github.com/koloki-co/clip-to-discourse");
+    if (process.env.CLIP_TEST_EDGE === "1") {
+      await expect(footer.getByRole("link", { name: "Support" })).toHaveAttribute("href", `${homepage}help/`);
+    } else {
+      await expect(footer.getByRole("link", { name: "Chrome Web Store" })).toHaveAttribute("href", /^https:\/\/chromewebstore\.google\.com\/detail\//);
+    }
+  }
+});
+
 test("creates, saves, switches, and persists distinct profiles with host access", async ({
   extension,
   mockDiscourse,

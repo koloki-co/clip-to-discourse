@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Clip To Discourse",
-  "version": "0.21.3",
+  "version": "0.22.0",
   "description": "Save links, articles and selected text to Discourse as topics or replies, or copy Markdown without an account.",
   "icons": {
     "16": "assets/images/clip-to-discourse-logo-16.png",

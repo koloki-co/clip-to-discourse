@@ -1,9 +1,36 @@
 <!-- SPDX-FileCopyrightText: 2025 Marcus Baw / Koloki Ltd -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
+<!-- SPDX-FileCopyrightText: 2025 Marcus Baw / Koloki Ltd -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+
 # Changelog
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
+
+## [0.22.0](https://github.com/koloki-co/clip-to-discourse-chromium-extension/compare/v0.21.3...v0.22.0) (2026-12-23)
+
+### Features
+
+* accept topic links and validate destinations across clipping paths (R76, R45) ([1a521f3](https://github.com/koloki-co/clip-to-discourse-chromium-extension/commit/1a521f3214bc25a749916441efef6b1de747c130))
+* clip individual Discourse posts, feature links and remember recent destinations (R85-R88) ([7201928](https://github.com/koloki-co/clip-to-discourse-chromium-extension/commit/72019287b364778b2e5811faf660c79cc0a67a8f))
+* edit and copy clips and reply by topic link ([#77](https://github.com/koloki-co/clip-to-discourse-chromium-extension/issues/77)) ([07e7225](https://github.com/koloki-co/clip-to-discourse-chromium-extension/commit/07e722587a08795d99e90fa975815b0234fc350f))
+* **icons:** use the Rim logo in the extension and guide ([3037bb4](https://github.com/koloki-co/clip-to-discourse-chromium-extension/commit/3037bb4668994de5abdd676664ce6e6c2235f52f))
+* **options:** store default tags per profile (R27) ([1676e0a](https://github.com/koloki-co/clip-to-discourse-chromium-extension/commit/1676e0a8f1cebd45a3f476accbdbba3a07762979))
+* **popup:** preview, annotate and copy clips without an account (R77-R79) ([f547810](https://github.com/koloki-co/clip-to-discourse-chromium-extension/commit/f5478104a73dd244c6d5d7a99e79c0793e85c0d3))
+* **tags:** suggest Discourse tags in the popup and Settings ([#64](https://github.com/koloki-co/clip-to-discourse-chromium-extension/issues/64)) ([5b74e77](https://github.com/koloki-co/clip-to-discourse-chromium-extension/commit/5b74e773903a6f027bf739b8f891896d938a7c2d))
+
+### Bug Fixes
+
+* **build:** preserve bundle metadata during clean guide builds and avoid a Firefox shortcut clash ([02a795d](https://github.com/koloki-co/clip-to-discourse-chromium-extension/commit/02a795d299c98f3f772085744276a26dbdb0d8ef))
+* keep credentials and clip destinations tied to the selected forum ([879a543](https://github.com/koloki-co/clip-to-discourse-chromium-extension/commit/879a5435cb769c539ed0c71721a0ff83e015efc2))
+* preserve source links, pending drafts and concurrent clip history ([7a1e91d](https://github.com/koloki-co/clip-to-discourse-chromium-extension/commit/7a1e91d205e12c2dc0816a28d6adbb569f34d5b8))
+* **profiles:** isolate credentials, tags, icons and history across forum changes ([09a65c9](https://github.com/koloki-co/clip-to-discourse-chromium-extension/commit/09a65c9a68510c7dc37cfb5a8812a3c0dc13ae4e))
+
+### Performance Improvements
+
+* **package:** ship only runtime assets and current chunks (R80) ([23852d8](https://github.com/koloki-co/clip-to-discourse-chromium-extension/commit/23852d837c891637b34b9269cf4ab4d2dce6faac))
+* **popup:** lazy-load Turndown/Readability via code splitting (R49, R50) ([0d7e822](https://github.com/koloki-co/clip-to-discourse-chromium-extension/commit/0d7e8227d380554894429d2490b73adca4d22c34))
 
 ### [0.21.3](https://github.com/koloki-co/clip-to-discourse-chromium-extension/compare/v0.21.2...v0.21.3) (2026-10-01)
 

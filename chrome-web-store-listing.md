@@ -30,8 +30,8 @@ Requires Chrome 127 or later.
 ## Listing fields
 
 - Category: retain Tools. Language: English.
-- Support: https://github.com/koloki-co/clip-to-discourse-chromium-extension/issues
-- Privacy policy: https://github.com/koloki-co/clip-to-discourse-chromium-extension/blob/main/docs/privacy.md
+- Support: https://clip.koloki.co/help/
+- Privacy policy: https://clip.koloki.co/privacy/
 - Website: https://clip.koloki.co/
 - [Privacy practices and permissions](privacy-permission-justification.md)
 

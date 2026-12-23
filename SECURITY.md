@@ -5,7 +5,7 @@
 
 ## Reporting A Vulnerability
 
-Please report suspected vulnerabilities through [GitHub private vulnerability reporting](https://github.com/koloki-co/clip-to-discourse-chromium-extension/security/advisories/new). Do not open a public issue with exploit details, API keys, credentials, or private Discourse content.
+To report a suspected vulnerability privately, email [Koloki](mailto:info@koloki.co?subject=Clip%20To%20Discourse%20security%20report) with a brief summary. Ask for a secure way to share sensitive details. Do not open a public issue or send credentials, API keys or private Discourse content.
 
 Include the affected version, reproduction steps, likely impact, and any suggested mitigation. You should receive an acknowledgement within seven days; remediation timing will depend on severity, exploitability, and user impact.
 

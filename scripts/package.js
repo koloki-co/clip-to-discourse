@@ -77,7 +77,7 @@ try {
       const page = path.join(stagingDir, file);
       const html = await readFile(page, "utf8");
       const updated = html.replace(/https:\/\/chromewebstore\.google\.com\/detail\/[^"]+/g,
-        "https://github.com/koloki-co/clip-to-discourse-chromium-extension/issues")
+        "https://clip.koloki.co/help/")
         .replaceAll("Chrome Web Store", "Support");
       if (updated.includes("chromewebstore.google.com")) throw new Error(`Check the store link in ${file}`);
       await writeFile(page, updated);

@@ -12,6 +12,8 @@ Thanks for helping improve Clip to Discourse! This guide covers local setup, tes
 
 ## Local setup
 
+- Clone the repository: `git clone https://github.com/koloki-co/clip-to-discourse.git`
+- Open the checkout: `cd clip-to-discourse`
 - Install dependencies: `npm ci`
 - Run lint: `s/lint`
 - Run unit and Playwright extension tests: `s/test`

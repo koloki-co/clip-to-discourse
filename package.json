@@ -1,5 +1,7 @@
 {
-  "name": "clip-to-discourse-chromium-extension",
+  "name": "clip-to-discourse",
+  "homepage": "https://clip.koloki.co/",
+  "repository": "github:koloki-co/clip-to-discourse",
   "version": "0.22.0",
   "license": "GPL-3.0-only",
   "private": true,

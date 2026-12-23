@@ -5,9 +5,9 @@
 
 Save a link, article or selection as a Discourse topic or reply. You can also copy the Markdown without connecting an account.
 
-**[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi)** · [First clip](docs/README.md) · [Recipes](docs/recipes.md) · [Troubleshooting](docs/help.md)
+**[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi)** · [clip.koloki.co](https://clip.koloki.co/) · [Recipes](https://clip.koloki.co/recipes/) · [Troubleshooting](https://clip.koloki.co/help/)
 
-Chrome 127+ and Brave on desktop. This guide follows the development version. Check the [published release](https://github.com/koloki-co/clip-to-discourse-chromium-extension/releases/latest) if your popup looks different.
+Chrome 127+ and Brave on desktop. This guide follows the development version. Check the [published release](https://github.com/koloki-co/clip-to-discourse/releases/latest) if your popup looks different.
 
 ![A selected paragraph on an astronomy page and the Clip To Discourse popup with a category and two tags chosen](docs/images/post-selection.png)
 
@@ -18,18 +18,18 @@ Chrome 127+ and Brave on desktop. This guide follows the development version. Ch
 3. To publish directly, open **Settings**, enter your forum address and choose **Authorize Clip To Discourse** under **User API**. Approve access on your forum. You need an account that can post there.
 4. Reopen the extension on a page. For a new topic choose a category and optional tags. For a reply, choose **Append to existing topic** and paste a topic link. Check the destination and press **Clip**.
 
-Use `Ctrl+Shift+K` to open the popup. `Ctrl+Shift+L` posts immediately with a configured **Title + URL** profile. On macOS use `Command` instead of `Ctrl`. See [profiles, templates and shortcuts](docs/recipes.md).
+Use `Ctrl+Shift+K` to open the popup. `Ctrl+Shift+L` posts immediately with a configured **Title + URL** profile. On macOS use `Command` instead of `Ctrl`. See [profiles, templates and shortcuts](https://clip.koloki.co/recipes/).
 
 ## Privacy
 
 Clip To Discourse reads the active page when you invoke it. Markdown conversion happens in your browser. Copying writes to the system clipboard. Posting sends the clip and credentials directly to the forum you choose. [Koloki](https://koloki.co) runs no relay and receives no usage analytics.
 
-Profiles and keys stay in local extension storage. Recent topic IDs and fingerprints of clipped URLs last for the browser session. Your browser may sync the theme, toolbar icon preference and advanced HTTP option. [Read the privacy policy](docs/privacy.md) for site requests, retention and how to clear your data.
+Profiles and keys stay in local extension storage. Recent topic IDs and fingerprints of clipped URLs last for the browser session. Your browser may sync the theme, toolbar icon preference and advanced HTTP option. [Read the privacy policy](https://clip.koloki.co/privacy/) for site requests, retention and how to clear your data.
 
 ## Help and development
 
-- [Ask on Discourse Meta](https://meta.discourse.org/t/392335) or [report a bug](https://github.com/koloki-co/clip-to-discourse-chromium-extension/issues). [Report security concerns privately](SECURITY.md).
-- [Contribute](CONTRIBUTING.md) · [How clipping works](docs/development/architecture.md) · [Browser builds](docs/development/distribution.md) · [Specification](spec/README.md) · [Roadmap](spec/roadmap.md) · [Changes](CHANGELOG.md)
+- [Ask on Discourse Meta](https://meta.discourse.org/t/392335) or [report a bug](https://github.com/koloki-co/clip-to-discourse/issues). [Report security concerns privately](SECURITY.md).
+- [Contribute](CONTRIBUTING.md) · [How clipping works](https://clip.koloki.co/development/architecture/) · [Browser builds](https://clip.koloki.co/development/distribution/) · [Specification](spec/README.md) · [Roadmap](spec/roadmap.md) · [Changes](CHANGELOG.md)
 - Developed by [Koloki](https://koloki.co). [Sponsor the project](https://github.com/sponsors/koloki-co).
 
 Copyright Marcus Baw / Koloki Ltd. [GPL-3.0-only](LICENSE.md).

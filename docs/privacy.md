@@ -29,4 +29,4 @@ If you open the extension on a private message or email, it can read that corres
 
 Use **Clear recent clips** for the current connection or restart the browser to clear session records. Use **Revoke authorization** before removing a User API profile. Ask your administrator to revoke a manually issued key. Deleting a profile removes its saved settings and keys. Uninstalling clears local extension storage. Manage browser sync separately. Remove published clips on the forum itself.
 
-For privacy enquiries contact [Koloki Ltd](mailto:info@koloki.co). [Report a security concern privately](https://github.com/koloki-co/clip-to-discourse-chromium-extension/security/advisories/new).
+For privacy enquiries contact [Koloki Ltd](mailto:info@koloki.co). [Report a security concern privately](https://github.com/koloki-co/clip-to-discourse/security/policy).

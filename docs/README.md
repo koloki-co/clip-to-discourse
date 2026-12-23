@@ -11,7 +11,7 @@
 2. The popup selects **Text selection**. Open **Preview, edit or add a note**. Add a reminder and check the text and source link.
 3. Choose **Copy Markdown**. Paste into a text editor or the Discourse composer. Nothing has been posted.
 
-![The selected text, a note about packing a blanket and editable Markdown with a source link](images/copy-markdown.png)
+![A passage about swifts, a note to check the old mill for nests and the editable Markdown with its source link](images/copy-markdown.png)
 
 Want a link instead? Choose **Title + URL**. **Title + URL + excerpt** adds a short extract. **Full page text** tries to find the main article and preserve its formatting. The browser blocks clipping on some pages, including the Chrome Web Store.
 

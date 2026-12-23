@@ -1,86 +1,133 @@
 // SPDX-FileCopyrightText: 2026 Marcus Baw / Koloki Ltd
 // SPDX-License-Identifier: GPL-3.0-only
 
-import { fileURLToPath } from "node:url";
+import { mkdir, writeFile } from "node:fs/promises";
 import { connectedAdminProfile, expect, test } from "./extension-fixtures.js";
+import { discussion, moon, perseids, swifts } from "./store/pages.js";
 
 const screen = { width: 1280, height: 800 };
-const output = process.env.CLIP_TEST_EDGE === "1" ? ".private/edge" : "docs/images";
-const image = name => fileURLToPath(new URL(`../../${output}/${name}.png`, import.meta.url));
-const source = "https://fieldnotes.example/night-sky";
-const article = `<!doctype html><meta charset="utf-8"><title>How to spot the Perseids</title>
-<style>
-  body { margin:0; background:#f6f3ea; color:#223648; font:24px/1.52 Georgia,serif }
-  article { width:680px; padding:86px 0 0 90px }
-  header { font:bold 22px system-ui; border-bottom:2px solid; padding-bottom:20px }
-  h1 { font-size:52px; line-height:1.1; letter-spacing:-1.4px; margin:56px 0 24px }
-  h2 { font-size:30px; margin:34px 0 0 }
-  ::selection { background:#afcee8 }
-</style>
-<article>
-  <header>Field notes / Astronomy</header>
-  <h1>How to spot the Perseids</h1>
-  <p>Every August the Earth passes through a trail of dust left by Comet Swift-Tuttle. On a clear night you can see the dust grains burn up as streaks of light.</p>
-  <h2>Give your eyes time to adjust</h2>
-  <p id="passage">Find a dark spot away from street lights. Allow <strong>20 minutes</strong> for your eyes to adjust before looking for meteors.</p>
-  <p>Take a blanket, lie back and look up. The more sky you can see, the better your chances.</p>
-</article>`;
+const output = new URL(process.env.CLIP_TEST_EDGE === "1" ? "../../.private/edge/" : "../../docs/images/", import.meta.url);
+const forum = "https://forum.example.org";
 
-// Capture the real extension action on an isolated example article. The
-// browser's headless page capture excludes native popups, so composite the
-// unmodified popup capture over the article in the same corner.
-async function capture({ page, context, extension }, connected) {
-  await context.route(source, route => route.fulfill({ contentType: "text/html", body: article }));
-  await page.setViewportSize(screen);
-  await page.goto(source);
-  await page.locator("#passage").evaluate(element => window.getSelection().selectAllChildren(element));
-  const popup = await extension.triggerAction(page);
-  await expect(popup.getByLabel("Text selection")).toBeChecked();
-  if (connected) {
-    await popup.getByLabel("Category", { exact: true }).focus();
-    await popup.getByLabel("Category", { exact: true }).selectOption("1");
-    await expect(popup.getByLabel("Tags (optional)")).toHaveValue("astronomy, reading-list");
-  } else {
-    await popup.locator("summary").click();
-    await expect(popup.getByLabel("Clip Markdown")).toHaveValue(/\*\*20 minutes\*\*/);
-    await popup.getByLabel("Note (included above the clip)").fill("Pack a blanket for Saturday night.");
-    await popup.locator("#note").blur();
-  }
-  await popup.evaluate(() => document.fonts.ready);
-  const form = popup.locator("main");
-  expect((await form.boundingBox()).height).toBeLessThan(760);
-  const png = await form.screenshot();
-  await page.evaluate(async base64 => {
-    const overlay = new Image();
-    overlay.src = `data:image/png;base64,${base64}`;
-    overlay.style.cssText = "position:fixed; top:24px; right:44px; box-shadow:0 8px 28px #22364830";
-    await overlay.decode();
-    document.body.append(overlay);
-    window.getSelection().selectAllChildren(document.getElementById("passage"));
-  }, png.toString("base64"));
-  await page.screenshot({ path: image(connected ? "post-selection" : "copy-markdown") });
+async function saveScreenshot(name, png) {
+  // PNG IHDR: dimensions, bit depth and colour type (2 = RGB, no alpha).
+  expect(png.readUInt32BE(16)).toBe(screen.width);
+  expect(png.readUInt32BE(20)).toBe(screen.height);
+  expect([png[24], png[25]]).toEqual([8, 2]);
+  await mkdir(output, { recursive: true });
+  await writeFile(new URL(`${name}.png`, output), png);
 }
 
-test("copy a selection before connecting a forum", async ({ page, context, extension }) => {
-  await capture({ page, context, extension }, false);
-});
+async function openClip(page, extension, path, body) {
+  const url = new URL(path, "https://fieldnotes.example").href;
+  await page.route(url, route => route.fulfill({ contentType: "text/html", body }));
+  await page.setViewportSize(screen);
+  await page.goto(url);
+  const passage = page.locator("#passage");
+  const selection = await passage.count();
+  if (selection) await passage.evaluate(element => window.getSelection().selectAllChildren(element));
+  const popup = await extension.triggerAction(page);
+  await expect(popup.getByLabel(selection ? "Text selection" : "Title + URL", { exact: true })).toBeChecked();
+  await expect(popup.locator("#copy")).toBeEnabled();
+  return popup;
+}
 
-test("post a selection with tags", async ({ page, context, extension, mockDiscourse }) => {
+// Render at the final pixel density so that zooming in on shorter forms
+// preserves native text and controls. Leave the extension DOM and CSS intact.
+async function zoomedScreenshot(page, width, height, deviceScaleFactor) {
+  const session = await page.context().newCDPSession(page);
+  await session.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor, mobile: false });
+  await page.evaluate(() => document.fonts.ready);
+  const { data } = await session.send("Page.captureScreenshot");
+  await session.detach();
+  return Buffer.from(data, "base64");
+}
+
+// A tab screenshot excludes browser popups. Place the actual popup capture
+// over its source and keep the whole selection and all actions in view.
+async function capture(page, popup, name, scale) {
+  await popup.evaluate(() => document.fonts.ready);
+  const { width, height } = await popup.locator("main").boundingBox();
+  const png = await zoomedScreenshot(popup, width, Math.ceil(height), scale);
+  const bounds = await page.evaluate(async base64 => {
+    const overlay = new Image();
+    overlay.src = `data:image/png;base64,${base64}`;
+    overlay.style.cssText = "position:fixed;top:50%;right:40px;box-shadow:0 10px 36px #0c263c38";
+    await overlay.decode();
+    overlay.style.marginTop = `-${Math.round(overlay.height / 2)}px`;
+    document.body.append(overlay);
+    const passage = document.querySelector("#passage");
+    if (passage) window.getSelection().selectAllChildren(passage);
+    const { top, bottom, left } = overlay.getBoundingClientRect();
+    return { top, bottom, left, contentRight: document.querySelector("main,article").getBoundingClientRect().right };
+  }, png.toString("base64"));
+  expect(bounds.top).toBeGreaterThan(10);
+  expect(bounds.bottom).toBeLessThan(screen.height - 10);
+  expect(bounds.left - bounds.contentRight).toBeGreaterThanOrEqual(32);
+  await saveScreenshot(name, await page.screenshot());
+}
+
+test("post a selection with tags", async ({ page, extension, mockDiscourse }) => {
   const profile = connectedAdminProfile({
-    name: "My notebook", baseUrl: mockDiscourse.baseUrl, overrides: { defaultTags: "astronomy, reading-list" }
+    name: "Night Sky Club", baseUrl: mockDiscourse.baseUrl, overrides: { defaultTags: "astronomy, reading-list" }
   });
   await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, allowHttp: true });
-  await capture({ page, context, extension }, true);
+  const popup = await openClip(page, extension, "/perseids", perseids);
+  const category = popup.getByLabel("Category", { exact: true });
+  await category.focus();
+  await category.selectOption({ label: "Community" });
+  await category.blur();
+  await expect(popup.getByLabel("Tags (optional)")).toHaveValue("astronomy, reading-list");
+  await capture(page, popup, "post-selection", 1.16);
 });
 
-test("connect a forum", async ({ page, extension }) => {
-  await page.setViewportSize(screen);
+test("edit Markdown and add a note before connecting a forum", async ({ page, extension }) => {
+  const popup = await openClip(page, extension, "/swifts", swifts);
+  await popup.locator("summary").click();
+  const markdown = popup.getByLabel("Clip Markdown");
+  await expect(markdown).toHaveValue(/Swifts return in \*\*late April\*\*/);
+  // Remove the duplicate source link in the default selection template.
+  await markdown.fill((await markdown.inputValue()).replace(/\n\nhttps:.*$/, ""));
+  await popup.getByLabel("Note (included above the clip)").fill("Check the old mill for nests.");
+  await popup.locator("#note").blur();
+  await expect(popup.getByRole("link", { name: "Connect a forum" })).toBeVisible();
+  await capture(page, popup, "copy-markdown", 1);
+});
+
+test("reply to a topic by link in dark mode", async ({ page, extension, context, mockDiscourse }) => {
+  // Use a stable example address in the visible field. Only the loopback
+  // fixture receives the request, including the dummy profile's headers.
+  await context.route(`${forum}/t/345.json`, async route => {
+    const response = await route.fetch({ url: `${mockDiscourse.baseUrl}/t/345.json` });
+    await route.fulfill({ response });
+  });
+  const profile = connectedAdminProfile({ name: "My notebook", baseUrl: forum });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, theme: "dark" });
+  const popup = await openClip(page, extension, "/craters", moon);
+  await popup.getByLabel("Append to existing topic").check();
+  const topic = popup.getByLabel("Topic link or ID");
+  await topic.fill(`${forum}/t/journal/345`);
+  await topic.blur();
+  await expect(popup.locator("#topic-status")).toHaveText("#345: Research journal");
+  await capture(page, popup, "reply-by-link", 1.25);
+});
+
+test("include the whole post with its author, date and permalink", async ({ page, extension }) => {
+  const popup = await openClip(page, extension, `${forum}/t/perseids/42/2`, discussion);
+  await popup.getByLabel("Whole Discourse post").check();
+  await popup.locator("summary").click();
+  await expect(popup.getByLabel("Clip Markdown")).toHaveValue(/\/p\/421\n\nSam, 2026-08-09:\n\n> Meet by the boathouse at \*\*10 pm\*\*\./);
+  await capture(page, popup, "whole-post", 1);
+});
+
+test("connect a second forum with the User API", async ({ page, extension }) => {
+  const profiles = [{ id: "notes", name: "My notebook" }, { id: "club", name: "Night Sky Club" }];
+  await extension.setStorage({ profiles, activeProfileId: "club" });
   await page.goto(extension.optionsUrl);
-  await page.getByLabel("Discourse BaseURL").fill("https://forum.example.org");
+  await page.getByLabel("Discourse BaseURL").fill(forum);
   await page.getByLabel("Discourse BaseURL").blur();
   await expect(page.getByRole("button", { name: "Authorize Clip To Discourse" })).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: image("connect-forum") });
+  await saveScreenshot("connect-forum", await zoomedScreenshot(page, 856, 535, screen.width / 856));
   for (const width of [768, 390]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

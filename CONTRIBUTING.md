@@ -19,7 +19,7 @@ Thanks for helping improve Clip to Discourse! This guide covers local setup, tes
 - Run the complete build: `s/build`
 - Package for the Chrome Web Store: `npm run package`
 - After editing [the Rim logo](assets/images/clip-to-discourse-rim.svg), run `s/export-icons` with `rsvg-convert` installed.
-- Rebuild the store screenshots: `npm run screenshots`
+- Rebuild just the screenshots with `npm run screenshots` or prepare [all the store images](chrome-web-store-listing.md#store-artwork) with `s/export-store`.
 - [Additional browser builds and checks](docs/development/distribution.md)
 
 ## Extension development

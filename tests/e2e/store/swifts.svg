@@ -1,0 +1,37 @@
+<!-- SPDX-FileCopyrightText: 2026 Marcus Baw / Koloki Ltd -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 700 280">
+  <title>Common swifts above the rooftops</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#50b9ba"/><stop offset="1" stop-color="#fff1b3"/>
+    </linearGradient>
+    <path id="swift" fill="#132f46" d="M-64 22L-32 1C-36-13-62-49-101-67Q-35-55 1-14Q27-25 41-7L53-3 41 1Q31 13 7 14Q-11 55-82 84Q-37 49-30 14L-61 36-48 20Z"/>
+    <g id="roof">
+      <path fill="#fff1c5" d="M0 0L45-59 93 0V110H0Z"/>
+      <path fill="#da5734" d="M45-59H139L187 0H93Z"/>
+      <path fill="#a44137" d="M45-59L0 0H-12L33-59Z"/>
+      <path fill="#25465a" d="M33 110V23H56V110M37-12H50V6H37Z"/>
+      <path fill="#e39c63" d="M93 0H187V110H93Z"/>
+      <path fill="#b04935" d="M116-72H132V-35H116Z"/>
+      <path fill="#263b42" d="M113-79H135V-72H113Z"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H700V280H0Z"/>
+  <circle fill="#ffedac" cx="471" cy="132" r="103"/>
+  <path fill="#fff2cc" d="M0 78H204L0 84M0 112H329L0 116M424 85L700 77V85M500 143H700V130"/>
+  <path fill="#639e95" d="M0 150Q82 174 149 151T283 172Q397 214 475 176T700 144V280H0Z"/>
+  <path fill="#27737b" d="M0 157Q163 244 331 191T700 188V280H0Z"/>
+  <use xlink:href="#roof" transform="translate(135 236) scale(.66)"/>
+  <use xlink:href="#roof" transform="translate(240 255) scale(.84)"/>
+  <use xlink:href="#roof" transform="translate(422 249) scale(.7)"/>
+  <use xlink:href="#roof" transform="translate(515 209) scale(1.23)"/>
+  <use xlink:href="#roof" transform="translate(-80 211) scale(1.36)"/>
+  <use xlink:href="#roof" transform="translate(96 271) scale(1.11)"/>
+  <use xlink:href="#roof" transform="translate(345 278)"/>
+  <use xlink:href="#roof" transform="translate(601 261)"/>
+  <path fill="#163e4a" d="M0 209Q47 210 68 245Q109 229 131 280H0M199 280Q221 236 256 250Q290 194 340 229Q379 219 401 280M481 280Q526 207 583 252Q603 227 627 243Q655 198 700 208V280"/>
+  <use xlink:href="#swift" transform="translate(175 76) rotate(-28) scale(.58)"/>
+  <use xlink:href="#swift" transform="translate(404 112) rotate(13) scale(1.08)"/>
+  <use xlink:href="#swift" transform="translate(585 68) rotate(-34) scale(.42)"/>
+</svg>

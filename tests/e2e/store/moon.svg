@@ -1,0 +1,38 @@
+<!-- SPDX-FileCopyrightText: 2026 Marcus Baw / Koloki Ltd -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 700 280">
+  <title>Five phases from waxing crescent to waning crescent</title>
+  <defs>
+    <g id="moon">
+      <circle r="55" fill="#ffebbc"/>
+      <path fill="#eec68b" d="M-54 8Q-38 40-14 18T21 13Q32 31 54 9A55 55 0 0 1-54 8"/>
+      <g fill="#c49065" opacity=".44">
+        <circle cx="-29" cy="-11" r="12"/><circle cx="-20" cy="-24" r="8"/>
+        <circle cx="9" cy="-31" r="6"/><circle cx="29" cy="14" r="11"/>
+        <circle cx="10" cy="-6" r="13"/><circle cx="-12" cy="31" r="7"/>
+        <circle cx="-29" cy="22" r="4"/><circle cx="30" cy="-20" r="4"/>
+      </g>
+    </g>
+    <g id="crescent">
+      <use xlink:href="#moon"/>
+      <path fill="#243d58" d="M0-55A55 55 0 0 0 0 55A34 55 0 0 0 0-55Z"/>
+    </g>
+    <g id="quarter">
+      <use xlink:href="#moon"/>
+      <path fill="#243d58" d="M0-55A55 55 0 0 0 0 55Z"/>
+    </g>
+    <g id="stars" fill="#a1d9dd">
+      <circle r="2"/><circle cx="45" cy="-15" r="1"/><circle cx="94" cy="37" r="2.5"/>
+      <circle cx="72" cy="12" r="1.6"/><circle cx="110" cy="-6" r="1.6"/>
+    </g>
+  </defs>
+  <path stroke="#4c7584" stroke-dasharray="4 9" fill="none" d="M0 217Q350-44 700 217"/>
+  <use xlink:href="#stars" x="8" y="41"/><use xlink:href="#stars" x="520" y="30"/>
+  <use xlink:href="#stars" x="279" y="220"/><use xlink:href="#stars" x="455" y="241"/>
+  <use xlink:href="#stars" x="124" y="231"/>
+  <use xlink:href="#crescent" x="63" y="174"/>
+  <use xlink:href="#quarter" x="202" y="112"/>
+  <use xlink:href="#moon" x="350" y="88"/>
+  <use xlink:href="#quarter" transform="translate(498 112) scale(-1 1)"/>
+  <use xlink:href="#crescent" transform="translate(637 174) scale(-1 1)"/>
+</svg>

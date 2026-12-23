@@ -1,0 +1,39 @@
+<!-- SPDX-FileCopyrightText: 2026 Marcus Baw / Koloki Ltd -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1400" height="560" viewBox="0 0 1400 560">
+  <title>Clip a passage from a web page into a Discourse conversation</title>
+  <!-- The small promo uses the central 880 × 560 of this group. -->
+  <g id="tile">
+    <rect width="1400" height="560" fill="#102849"/>
+    <image xlink:href="field-notes.svg" width="1400" height="560"/>
+    <image xlink:href="clip-to-discourse-rim.svg" x="508" y="58" width="384" height="384"/>
+  </g>
+  <g fill="none" stroke="#fff5dc" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-dasharray="4 17" d="M359 285Q397 298 433 261T499 225M914 232Q965 168 1028 192"/>
+    <path d="M479 208L502 225 482 244M1016 169L1031 193 1006 206"/>
+  </g>
+  <g transform="translate(121 89) rotate(-7 112 119) scale(.93)">
+    <rect width="224" height="238" rx="16" fill="#fff5dc"/>
+    <path fill="#f16b2f" d="M0 35V16Q0 0 16 0H208Q224 0 224 16V35Z"/>
+    <g fill="#fff5dc">
+      <circle cx="20" cy="18" r="5"/><circle cx="37" cy="18" r="5"/><circle cx="54" cy="18" r="5"/>
+    </g>
+    <path fill="#88d5cc" d="M22 54H202V132H22Z"/>
+    <circle fill="#fff5dc" cx="148" cy="84" r="19"/>
+    <path fill="#388aa0" d="M22 129L89 64 163 132H22Z"/>
+    <path fill="#fff5dc" d="M61 91L89 64 119 92 95 84 85 91 77 84Z"/>
+    <path fill="#263b42" d="M22 109L52 100 112 121 165 94 202 107V132H22Z"/>
+    <path fill="#ffbd57" d="M18 169H206V192H164V213H18Z"/>
+    <path stroke="#263b42" stroke-width="8" d="M24 154H181M24 181H199M24 202H157"/>
+    <path fill="#263b42" stroke="#fff5dc" stroke-width="5" stroke-linejoin="round" d="M170 191L221 220 201 226 214 251 198 259 185 233 170 247Z"/>
+  </g>
+  <g transform="translate(1062 110) rotate(6 105 105) scale(.93)">
+    <path fill="#fff5dc" d="M0 35Q0 0 35 0H179Q214 0 214 35V108Q214 143 179 143H57L0 184Z"/>
+    <path fill="#ffbd57" d="M23 33H191V57H146V81H23Z"/>
+    <path stroke="#263b42" stroke-width="9" d="M30 45H183M30 69H139M30 101H112"/>
+    <path fill="#ed5c22" d="M115 130Q115 105 140 105H247Q272 105 272 130V235L231 206H140Q115 206 115 181Z"/>
+    <g fill="#fff5dc">
+      <circle cx="157" cy="156" r="11"/><circle cx="194" cy="156" r="11"/><circle cx="231" cy="156" r="11"/>
+    </g>
+  </g>
+</svg>

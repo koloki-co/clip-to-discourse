@@ -13,11 +13,11 @@ Legend: [ ] not started, [~] in progress. Every item has a stable `Rxx` code; do
 
 Work in this order. Prepare public changes locally and get Marcus's approval before publishing, submitting to a store, changing repository settings or posting announcements.
 
-- [~] **R75 - Refresh the Chrome Web Store listing**. [Copy and three 1280 × 800 screenshots](../chrome-web-store-listing.md) are ready with the new icon. Regenerate the screenshots with the release version. Replace the old privacy link, submit with approval and check the published listing.
+- [~] **R75 - Refresh the Chrome Web Store listing**. [Listing copy, icon, promotional tiles and five screenshots](../chrome-web-store-listing.md) are ready for review. Run `s/export-store` with the release version, submit with approval and check the published listing.
 - [~] **R82 - Prepare and verify a release**. Fresh-profile checks, the native toolbar check in Brave and Chromium and the minor release dry run passed. Complete R06, check User API approval on a test forum, approve the release, then verify the installed version after publication.
 - [~] **R83 - Relaunch**. GitHub topics and description are updated. When the new features reach the store, link the install page from Koloki and the notebook article, then show a worked clip on the existing [Meta topic](https://meta.discourse.org/t/392335), the blog and Koloki channels.
 - [~] **R84 - Verify Chromium distribution**. Fresh-profile tests pass in Brave, Edge and Opera. A separate Vivaldi smoke test posted a link. Check native installation and complete Vivaldi QA. Review the [Edge submission and Opera decision](../docs/development/distribution.md) before publication. Revisit Safari if demand justifies a separate app distribution.
-- [~] **R89 - Publish the user guide**. Pages and DNS are configured for `clip.koloki.co`. [Deploy the guide](../CONTRIBUTING.md#user-guide) from `main` and verify HTTPS, the sitemap and links from the store and repository.
+- [~] **R89 - Publish the user guide**. The [guide](https://clip.koloki.co/) and all ten pages in its sitemap work over HTTPS. Verify links from the public store listing and repository after publication.
 
 ## Active development
 
@@ -25,7 +25,7 @@ Work in this order. Prepare public changes locally and get Marcus's approval bef
 
 Gate items that must close before bumping to `1.0.0`.
 
-- [~] **R06 - Verify the Chrome Web Store Privacy practices form**. Compare the saved Dashboard answers with the [disclosure checklist](../privacy-permission-justification.md), [policy](../docs/privacy.md), release manifest and [Google's requirements](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq). Confirm or update them before submission.
+- [~] **R06 - Verify the Chrome Web Store Privacy practices form**. The policy URL and permission explanations are updated and all three limited-use certifications are ticked. Confirm the saved data usage categories against the [disclosure checklist](../privacy-permission-justification.md), [policy](../docs/privacy.md), release manifest and [Google's requirements](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) before submission.
 
 ### Security And Privacy
 

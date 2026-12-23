@@ -32,7 +32,7 @@ Requires Chrome 127 or later.
 - Category: retain Tools. Language: English.
 - Support: https://github.com/koloki-co/clip-to-discourse-chromium-extension/issues
 - Privacy policy: https://github.com/koloki-co/clip-to-discourse-chromium-extension/blob/main/docs/privacy.md
-- Website after the guide is live: https://clip.koloki.co/
+- Website: https://clip.koloki.co/
 - [Privacy practices and permissions](privacy-permission-justification.md)
 
 ## Store artwork

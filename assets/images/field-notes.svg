@@ -1,0 +1,95 @@
+<!-- SPDX-FileCopyrightText: 2026 Marcus Baw / Koloki Ltd -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1400" height="560" viewBox="0 0 1400 560">
+  <title>Meteors over a mountain lake</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#102849"/>
+      <stop offset=".33" stop-color="#146280"/>
+      <stop offset=".53" stop-color="#50b2b3"/>
+      <stop offset=".66" stop-color="#ffce78"/>
+      <stop offset=".78" stop-color="#ff8550"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#90d6c6"/>
+      <stop offset="1" stop-color="#186586"/>
+    </linearGradient>
+    <linearGradient id="trail">
+      <stop stop-color="#fff8d8"/>
+      <stop offset="1" stop-color="#fff8d8" stop-opacity="0"/>
+    </linearGradient>
+    <path id="meteor" fill="url(#trail)" d="M0 0Q-3-3 3-5L245-72 5 1Q1 3 0 0"/>
+    <path id="star" fill="#fff5dc" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10"/>
+    <g id="cluster" fill="#fff5dc">
+      <circle r="1.8"/><circle cx="67" cy="62" r="2.5"/><circle cx="91" cy="17" r="1.4"/>
+      <circle cx="154" cy="-9" r="2"/><circle cx="212" cy="45" r="1.6"/><circle cx="233" cy="17" r="3"/>
+      <circle cx="167" cy="94" r="1.6"/><circle cx="31" cy="90" r="1.2"/>
+      <circle cx="14" cy="33" r="1.2"/><circle cx="130" cy="41" r="1.2"/>
+    </g>
+    <path id="fir" d="M0-135L-8-99-4-102-15-76-8-78-23-47-13-51-29-16-4-25-4 0H4V-25L28-16 12-51 22-47 8-78 14-76 4-102 7-99Z"/>
+    <g id="trees">
+      <use xlink:href="#fir" transform="scale(.78)"/>
+      <use xlink:href="#fir" x="31"/>
+      <use xlink:href="#fir" transform="translate(53) scale(.58)"/>
+      <use xlink:href="#fir" transform="translate(79) scale(.85)"/>
+      <use xlink:href="#fir" transform="translate(101) scale(.46)"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H1400V560H0Z"/>
+  <g>
+    <use xlink:href="#cluster" x="36" y="25"/><use xlink:href="#cluster" x="330" y="53"/>
+    <use xlink:href="#cluster" x="596" y="25"/><use xlink:href="#cluster" x="835" y="33"/>
+    <use xlink:href="#cluster" x="1128" y="65"/>
+    <use xlink:href="#cluster" transform="translate(285 236) rotate(178)"/>
+    <use xlink:href="#cluster" transform="translate(573 280) rotate(186)"/>
+    <use xlink:href="#cluster" transform="translate(888 260) rotate(171)"/>
+    <use xlink:href="#cluster" transform="translate(1165 282) rotate(187)"/>
+    <use xlink:href="#cluster" transform="translate(1395 250) rotate(165)"/>
+    <use xlink:href="#star" x="81" y="129"/><use xlink:href="#star" x="400" y="63"/>
+    <use xlink:href="#star" x="303" y="236"/><use xlink:href="#star" x="620" y="169"/>
+    <use xlink:href="#star" x="1004" y="46"/><use xlink:href="#star" x="955" y="258"/>
+    <use xlink:href="#star" x="1332" y="171"/>
+    <use xlink:href="#meteor" transform="translate(26 105) rotate(-8) scale(.62)"/>
+    <use xlink:href="#meteor" transform="translate(375 174) rotate(-18)"/>
+    <use xlink:href="#meteor" transform="translate(455 158) rotate(-18) scale(.43)"/>
+    <use xlink:href="#meteor" transform="translate(541 284) rotate(-24) scale(1.17)"/>
+    <use xlink:href="#meteor" transform="translate(715 209) rotate(-25) scale(.61)"/>
+    <use xlink:href="#meteor" transform="translate(940 154) rotate(-28) scale(.85)"/>
+    <use xlink:href="#meteor" transform="translate(1263 104) rotate(-33) scale(.56)"/>
+  </g>
+  <path fill="#ffedb5" opacity=".6" d="M0 343H304L0 353M0 362H444L0 373M1092 341H1400V355M813 393L1400 367V384"/>
+  <!-- The distant crags catch the last light above the blue ridges. -->
+  <path fill="#628b94" d="M0 318L207 367 334 323 400 375 456 356 557 407 624 379 732 420 814 392 858 399 968 336 998 351 1062 298 1205 380 1400 336V485H0Z"/>
+  <path fill="#ffdfaa" d="M227 360L334 323 400 375 342 348 361 370 315 344 285 355 304 343ZM858 399L968 336 998 351 1062 298 1162 355 1079 329 1093 348 1059 324 1027 354 1041 334 998 367 960 352Z"/>
+  <path fill="#286386" d="M0 290L87 249 236 356 308 338 407 408 441 398 589 457 713 439 756 451 877 420 919 385 949 390 1116 324 1174 361 1326 242 1400 305V477H0Z"/>
+  <path fill="#16496a" d="M0 286L211 378 288 395 397 438 527 461 645 469H1400V336L1331 297 1261 354 1174 378 1118 410 1046 415 987 435 918 440 791 469H0Z"/>
+  <path fill="url(#lake)" d="M0 468H1400V560H0Z"/>
+  <path fill="#ffdc89" d="M482 469H883L554 478 766 481 502 484 808 489 571 493 715 499 434 505 734 511 572 515 702 518 610 521 478 518 552 512 390 506 561 496 439 489 544 483 368 479Z"/>
+  <path fill="#b7ebdb" d="M731 492H975L868 496M771 507H1113L971 512M587 535H870L678 539M218 523H531L391 528"/>
+  <g fill="#123951">
+    <path d="M0 374L173 397 286 431 378 450 472 461 532 478H0ZM901 480L1043 448 1120 442 1321 363 1400 364V482Z"/>
+    <use xlink:href="#trees" transform="translate(301 461) scale(.42)"/>
+    <use xlink:href="#trees" transform="translate(351 461) scale(.29)"/>
+    <use xlink:href="#trees" transform="translate(389 471) scale(.32)"/>
+    <use xlink:href="#trees" transform="translate(425 474) scale(.22)"/>
+    <use xlink:href="#trees" transform="translate(986 469) scale(.28)"/>
+    <use xlink:href="#trees" transform="translate(1023 459) scale(.42)"/>
+    <use xlink:href="#trees" transform="translate(1069 459) scale(.54)"/>
+  </g>
+  <g fill="#0c263c">
+    <path d="M0 372L133 407 245 467 383 478 436 503 509 507 616 542 741 560H0ZM704 560L914 512 956 513 1063 477 1161 451 1241 412 1400 382V560Z"/>
+    <use xlink:href="#trees" transform="translate(0 445) scale(1.9)"/>
+    <use xlink:href="#trees" transform="translate(157 470) scale(1.04)"/>
+    <use xlink:href="#trees" transform="translate(233 488) scale(1.35)"/>
+    <use xlink:href="#trees" transform="translate(307 499) scale(.88)"/>
+    <use xlink:href="#fir" transform="translate(412 511) scale(.64)"/>
+    <use xlink:href="#trees" transform="translate(1028 505) scale(.7)"/>
+    <use xlink:href="#trees" transform="translate(1113 482) scale(1.36)"/>
+    <use xlink:href="#trees" transform="translate(1228 459) scale(1.09)"/>
+    <use xlink:href="#trees" transform="translate(1305 451) scale(2.1)"/>
+  </g>
+  <path fill="#fa6c32" d="M851 538L903 466 967 456 1017 521 956 538Z"/>
+  <path fill="#ffab42" d="M851 538L903 466 956 538Z"/>
+  <path fill="#fff0a3" d="M870 538L903 484 929 538Z"/>
+  <path fill="#0c263c" d="M902 486L914 518 896 538H929Z"/>
+</svg>

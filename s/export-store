@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Marcus Baw / Koloki Ltd
+# SPDX-License-Identifier: GPL-3.0-only
+# Rebuild the Chrome Web Store images and collect them in upload order.
+# Requires the normal screenshot setup, librsvg and ImageMagick 7.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+CLIP_TEST_EDGE=0 npm run screenshots
+art=assets/images/clip-to-discourse-store
+out=.private/chrome-web-store
+mkdir -p "$out"
+
+# Rim at 108 px covers the same area as a 96 px square. Allow for the
+# asymmetric tail when centring the artwork on the transparent canvas.
+rsvg-convert -w 108 -h 108 --page-width 128 --page-height 128 --left 11 --top 9 \
+  assets/images/clip-to-discourse-rim.svg -o "$art-128.png"
+rsvg-convert -z 2 "$art.svg" | magick - -resize 50% -strip "PNG24:$art-marquee.png"
+rsvg-convert -i tile "$art.svg" | magick - -gravity center -crop 880x560+0+0 +repage \
+  -resize 50% -strip "PNG24:$art-small.png"
+
+cp "$art-128.png" "$out/clip-to-discourse-128.png"
+cp "$art-small.png" "$out/small-440x280.png"
+cp "$art-marquee.png" "$out/marquee-1400x560.png"
+shots=(post-selection copy-markdown reply-by-link whole-post connect-forum)
+for i in "${!shots[@]}"; do
+  cp "docs/images/${shots[i]}.png" "$out/0$((i+1))-${shots[i]}.png"
+done
+
+# Keep the proof outside the upload directory. Show both icon backgrounds.
+magick "$art-marquee.png" -resize 640x256 \
+  \( \( "$art-small.png" -resize 50% \) \
+     \( "$art-128.png" -background white -alpha remove -gravity center -extent 200x140 \) \
+     \( "$art-128.png" -background '#35363a' -alpha remove -gravity center -extent 220x140 \) +append \) \
+  -append miff:- | magick montage - "$out"/0[1-5]-*.png -tile 2x3 -geometry 640x400+12+12 \
+  -background '#e2e9e8' PNG24:.private/chrome-web-store-preview.png

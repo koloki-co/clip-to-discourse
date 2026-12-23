@@ -8,7 +8,7 @@ else is automatic.
 
 ## Cut the release
 
-First check the permission disclosures against the saved Chrome Web Store form. Review the generated notes for omissions, including performance improvements. Once the version changes, run `npm run screenshots` to capture the version shown to users. For a logo replacement, update the 16, 32, 48 and 128 px PNGs and the guide's copy of the 128 px icon. The SVG master stays out of all archives.
+First check the permission disclosures against the saved Chrome Web Store form. Review the generated notes for omissions, including performance improvements. For a logo replacement, run `s/export-icons` to update the runtime PNGs and the guide icon before packaging. The SVG masters stay out of the extension archives.
 
 ```bash
 npm run release:dry   # confirm the version bump and changelog
@@ -18,6 +18,8 @@ git push --follow-tags origin main
 
 `commit-and-tag-version` bumps `package.json`, `package-lock.json`, and
 `manifest.json` together, so `npm run version:check` keeps passing.
+
+Once the version changes, run `s/export-store` with Playwright Chromium, `rsvg-convert` and ImageMagick 7 installed. Check the popup version in the new screenshots and review the [store images](https://github.com/koloki-co/clip-to-discourse-chromium-extension/blob/main/chrome-web-store-listing.md#store-artwork) before approving submission.
 
 Keep the direct `conventional-changelog-conventionalcommits` version aligned with `commit-and-tag-version` so the preset loader can find a single installed copy. Run `npm run release:dry` after upgrading either package.
 

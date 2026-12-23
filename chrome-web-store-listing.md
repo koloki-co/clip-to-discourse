@@ -31,16 +31,32 @@ Requires Chrome 127 or later.
 
 - Category: retain Tools. Language: English.
 - Support: https://github.com/koloki-co/clip-to-discourse-chromium-extension/issues
-- Privacy policy after merge: https://github.com/koloki-co/clip-to-discourse-chromium-extension/blob/main/docs/privacy.md
+- Privacy policy: https://github.com/koloki-co/clip-to-discourse-chromium-extension/blob/main/docs/privacy.md
 - Website after the guide is live: https://clip.koloki.co/
 - [Privacy practices and permissions](privacy-permission-justification.md)
 
+## Store artwork
+
+Run `s/export-store` after the release version changes. It builds the extension, captures the screenshots and puts all eight PNGs in `.private/chrome-web-store/`. Open `.private/chrome-web-store-preview.png` to check the icon on light and dark backgrounds and the screenshots at half size. The command needs the [development tools](CONTRIBUTING.md#prerequisites), `rsvg-convert` and ImageMagick 7. It doesn't upload anything.
+
+In the [Developer Dashboard](https://chrome.google.com/webstore/devconsole), open **Clip To Discourse** and choose **Store listing**. Use these files for the [image fields](https://developer.chrome.com/docs/webstore/images):
+
+| Field | File | Size |
+| --- | --- | --- |
+| Store icon | [clip-to-discourse-128.png](assets/images/clip-to-discourse-store-128.png) | 128 × 128, transparent |
+| Small promotional tile | [small-440x280.png](assets/images/clip-to-discourse-store-small.png) | 440 × 280 |
+| Marquee promotional tile | [marquee-1400x560.png](assets/images/clip-to-discourse-store-marquee.png) | 1400 × 560 |
+
+The store icon has transparent space around the [Rim logo](assets/images/clip-to-discourse-rim.svg). The toolbar icons keep their full size. The [promotional artwork](assets/images/clip-to-discourse-store.svg) uses the same logo and [landscape](assets/images/field-notes.svg) as the first screenshot. Keep the three SVGs together when editing them.
+
 ## Screenshots
 
-Run `npm run screenshots` after the version and icon changes. The generator uses a local sample article with a real text selection, a test forum and the packaged extension. It places the captured popup over the article because a page screenshot excludes the browser's action popup. Upload the 1280 × 800 RGB PNGs in this order:
+The screenshots show the packaged extension with fictional articles, a sample discussion and a local test forum. A tab screenshot omits the browser popup, so the [generator](tests/e2e/store.screenshots.js) captures the popup separately and places it over the source page. Check the version in the popup footer before uploading the five 1280 × 800 RGB PNGs in this order:
 
 1. [Post a selection with tags](docs/images/post-selection.png)
 2. [Preview, annotate and copy Markdown](docs/images/copy-markdown.png)
-3. [Connect with the Discourse User API](docs/images/connect-forum.png)
+3. [Reply by topic link in dark mode](docs/images/reply-by-link.png)
+4. [Copy a whole Discourse post with attribution](docs/images/whole-post.png)
+5. [Set up a second profile with the Discourse User API](docs/images/connect-forum.png)
 
 Check the [public listing](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi) after approval. Replace the old screenshots together so the store no longer labels available features as coming soon.

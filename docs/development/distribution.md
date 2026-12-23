@@ -28,7 +28,7 @@ CLIP_TEST_EDGE=1 CLIP_TEST_BROWSER=/path/to/msedge npx playwright test
 CLIP_TEST_EDGE=1 CLIP_SCREENSHOTS=1 CLIP_TEST_BROWSER=/path/to/msedge npx playwright test
 ```
 
-The Edge ZIP uses the same runtime with a Support link in place of the Chrome Web Store link. The manifest has no `update_url`. The last command writes three 1280 × 800 screenshots to `.private/edge/`. Use the 128 px PNG as the listing logo. The promotional tiles are optional.
+The Edge ZIP uses the same runtime with a Support link in place of the Chrome Web Store link. The manifest has no `update_url`. The last command writes five 1280 × 800 screenshots to `.private/edge/`. Use the 128 px PNG as the listing logo. The promotional tiles are optional.
 
 1. Load the extracted `clip-to-discourse-edge.zip` through Developer mode in `edge://extensions`. Exercise the first clip and both posting destinations. Record the results against the exact release version.
 2. In [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview), choose the Koloki publisher account. Create a listing for Clip To Discourse. Use the manifest summary and the [store copy](https://github.com/koloki-co/clip-to-discourse-chromium-extension/blob/main/chrome-web-store-listing.md), omitting the Chrome requirement. Provide the support and privacy URLs, language, category and data handling answers.

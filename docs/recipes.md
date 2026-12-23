@@ -9,6 +9,8 @@ Create a topic called *To read* on your forum. Check who can see it. Copy its UR
 
 `Ctrl+Shift+K` opens the popup for review. `Ctrl+Shift+L` **posts immediately** using the active profile. The second shortcut requires **Title + URL** and a saved category or topic. A tick on the toolbar means success. An exclamation mark means open the popup and check your settings. Use `Command` instead of `Ctrl` on macOS. Reassign conflicts in `chrome://extensions/shortcuts` or your browser's extensions manager.
 
+![The popup in dark mode confirms that the pasted link points to topic 345, Research journal](images/reply-by-link.png)
+
 ## Collect research by subject
 
 Create a profile for your notebook. Set a default category and comma-separated tags such as `astronomy, reading-list`. Open the category field to load names. The tags field suggests existing tags when your account can read them. You can still type them.
@@ -20,6 +22,8 @@ Highlight a finding, add a note on why it matters and give the topic a title you
 Select only what you have permission to share. Right-click and choose **Clip selection to Discourse**. Edit the Markdown, add a question in the note and paste the group's topic link. A reply uses the topic's category and tags.
 
 When you select text inside a single Discourse post, **Whole Discourse post** can include the surrounding post, its permalink, author and date where available. Preview it to check the quotation. Use **Text selection** for just the highlighted part.
+
+![Only “by the boathouse” is highlighted. The preview includes Sam’s full post, the time to meet and a link back to the post.](images/whole-post.png)
 
 ## Switch forums
 

@@ -7,7 +7,7 @@ Save a link, article or selection as a Discourse topic or reply. You can also co
 
 **[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi)** · [clip.koloki.co](https://clip.koloki.co/) · [Recipes](https://clip.koloki.co/recipes/) · [Troubleshooting](https://clip.koloki.co/help/)
 
-Chrome 127+ and Brave on desktop. This guide follows the development version. Check the [published release](https://github.com/koloki-co/clip-to-discourse/releases/latest) if your popup looks different.
+Use desktop Chrome 127+, Brave or Microsoft Edge. The [installation guide](https://clip.koloki.co/install/) covers the store and the [GitHub release ZIP](https://github.com/koloki-co/clip-to-discourse/releases/latest).
 
 ![A selected paragraph on an astronomy page and the Clip To Discourse popup with a category and two tags chosen](docs/images/post-selection.png)
 

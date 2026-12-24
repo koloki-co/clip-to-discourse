@@ -5,6 +5,34 @@ body:not([data-md-color-scheme="slate"]) {
   --md-primary-fg-color: #425d74;
   --md-typeset-a-color: #385b77;
   --md-accent-fg-color: #26526e;
+  --md-accent-fg-color--transparent: #425d741a;
+}
+
+body[data-md-color-scheme="slate"] {
+  --md-hue: 210;
+  --md-primary-fg-color: #9abbd6;
+  --md-primary-bg-color: #17212b;
+  --md-accent-fg-color: #79c0ff;
+  --md-accent-fg-color--transparent: #79c0ff1a;
+  --md-accent-bg-color: #17212b;
+}
+
+@media screen and (max-width: 22rem) {
+  .md-header__title {
+    font-size: 0.8rem;
+    margin-inline: 0.2rem;
+  }
+}
+
+.md-typeset .md-button--primary {
+  min-height: 44px;
+  text-align: center;
+  align-content: center;
+}
+
+.md-copyright__highlight a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }
 
 .md-typeset img {

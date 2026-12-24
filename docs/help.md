@@ -5,11 +5,11 @@
 
 ## I cannot see Copy Markdown
 
-Check the version in the popup. The [store listing](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi) may still show an older version during review. If clipboard access is blocked, open the preview and copy the text and any note manually.
+Check the version at the bottom of the popup. **Copy Markdown** needs v0.22.0 or later. If you [installed the ZIP](install.md#install-the-zip-from-github), update it manually. If clipboard access is blocked, open the preview and copy the text and any note manually.
 
 ## Which browsers can I use?
 
-Use the [Chrome Web Store](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi) in Chrome or Brave on desktop. [Edge](https://support.microsoft.com/en-us/microsoft-edge/add-turn-off-or-remove-extensions-in-microsoft-edge-9c0ec68c-2fbc-2f2c-9ff0-bdc76f46b026) may ask you to allow extensions from other stores. [Vivaldi](https://help.vivaldi.com/desktop/appearance-customization/extensions/) also supports Chrome Web Store installations. Browser support for a store does not guarantee every extension feature. See [the test results](development/distribution.md) for what has been checked. There is no signed Firefox release yet.
+See [Install](install.md) for Chrome, Brave and Microsoft Edge. [Vivaldi](https://help.vivaldi.com/desktop/appearance-customization/extensions/) also supports Chrome Web Store installations. Browser support for a store does not guarantee every extension feature. See [the test results](development/distribution.md) for what has been checked. There is no signed Firefox release yet.
 
 ## No text appears
 
@@ -29,4 +29,6 @@ Check the selected profile and open the category list to load it. A topic link m
 
 Check required tags, title length, duplicate titles and posting permissions. A `401` usually means you need to reconnect. For `403`, check account access and API scopes. For `429`, wait before retrying. If the response was interrupted, first look on the forum to avoid posting twice.
 
-Still stuck? [Open an issue](https://github.com/koloki-co/clip-to-discourse/issues) with the browser and extension versions, steps and a public example. Remove private links, API keys, device codes and account details. [Report a security issue privately](https://github.com/koloki-co/clip-to-discourse/security/policy).
+## Get help
+
+Ask a question on [Discourse Meta](https://meta.discourse.org/t/392335) or [report a bug on GitHub](https://github.com/koloki-co/clip-to-discourse/issues). Include the browser and extension versions, steps and a public example. Remove private links, API keys, device codes and account details. [Report a security issue privately](https://github.com/koloki-co/clip-to-discourse/security/policy).

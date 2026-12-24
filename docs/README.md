@@ -3,7 +3,9 @@
 
 # Your first clip
 
-[Install Clip To Discourse](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi) on desktop Chrome 127+ or Brave. Pin the extension so you can open it while reading. This guide describes the development version. The store may still offer an earlier release.
+Copy a passage as Markdown or post it straight to your Discourse forum as a topic or reply.
+
+[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi) · [Browser instructions and ZIP download](install.md)
 
 ## Copy a quote without an account
 

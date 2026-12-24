@@ -3,7 +3,7 @@
 
 # Browser distribution
 
-Use the Chrome Web Store for the public release. Only submit to an additional store after checking the release archive in its browser and agreeing who will maintain updates. The commands here only build or test local files.
+See [Install](../install.md) for the Chrome Web Store and the unpacked GitHub release. Only submit to an additional store after checking the release archive in its browser and agreeing who will maintain updates. The commands here only build or test local files.
 
 ## Chromium tests
 
@@ -21,6 +21,8 @@ In a separate check with temporary profiles on a virtual display, the pinned Chr
 Vivaldi 8.3.4191.64 timed out before Playwright could establish a browser context. A separate headless smoke test used a temporary profile, an instrumented copy of the extension and a loopback host grant. Its popup captured the test page title and URL, posted them to the expected category and showed **Clipped successfully**. The full suite and native installation still need checking.
 
 ## Microsoft Edge Add-ons
+
+Edge users can already install from the Chrome Web Store or load the GitHub ZIP unpacked. The following steps prepare a separate Microsoft Edge Add-ons submission.
 
 ```sh
 npm run package:edge

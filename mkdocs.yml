@@ -8,15 +8,32 @@ site_url: https://clip.koloki.co/
 repo_url: https://github.com/koloki-co/clip-to-discourse
 repo_name: koloki-co/clip-to-discourse
 edit_uri: edit/main/docs/
-copyright: Copyright Marcus Baw / Koloki Ltd
+copyright: 'Copyright Marcus Baw / Koloki Ltd · <a href="https://koloki.co/#consultancy">Discourse consultancy and hosting</a>'
 theme:
   variant: modern
   font: false
   logo: images/clip-to-discourse-logo-128.png
   favicon: images/clip-to-discourse-logo-128.png
+  palette:
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: lucide/sun-moon
+        name: "Auto (system theme). Switch to light mode"
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: lucide/sun
+        name: "Light mode. Switch to dark mode"
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      toggle:
+        icon: lucide/moon
+        name: "Dark mode. Switch to Auto (system theme)"
 extra_css:
   - stylesheets/extra.css
 nav:
+  - Install: install.md
   - Your first clip: README.md
   - Clipping recipes: recipes.md
   - Help with clipping: help.md

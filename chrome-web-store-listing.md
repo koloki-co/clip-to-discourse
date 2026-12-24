@@ -3,7 +3,7 @@
 
 # Chrome Web Store listing
 
-Use this copy with the release that adds Markdown copying. The short description matches `manifest.json`.
+The short description matches `manifest.json`. The [public listing](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi) offers v0.22.0 as of 24 December 2026.
 
 ## Short description
 
@@ -30,10 +30,13 @@ Requires Chrome 127 or later.
 ## Listing fields
 
 - Category: retain Tools. Language: English.
-- Support: https://clip.koloki.co/help/
+- Official URL: https://koloki.co/ (verified publisher under the title)
+- Homepage URL: https://clip.koloki.co/ (Website under Details)
+- Support URL: https://clip.koloki.co/help/
 - Privacy policy: https://clip.koloki.co/privacy/
-- Website: https://clip.koloki.co/
 - [Privacy practices and permissions](privacy-permission-justification.md)
+
+Use the [dedicated URL fields](https://developer.chrome.com/docs/webstore/cws-dashboard-listing#additional-fields) for clickable links. The guide URL in the description appears as plain text. Check each destination on the public listing after changes are approved.
 
 ## Store artwork
 
@@ -59,4 +62,4 @@ The screenshots show the packaged extension with fictional articles, a sample di
 4. [Copy a whole Discourse post with attribution](docs/images/whole-post.png)
 5. [Set up a second profile with the Discourse User API](docs/images/connect-forum.png)
 
-Check the [public listing](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi) after approval. Replace the old screenshots together so the store no longer labels available features as coming soon.
+After approval, check the screenshots and version on the public listing.

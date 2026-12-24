@@ -13,11 +13,10 @@ Legend: [ ] not started, [~] in progress. Every item has a stable `Rxx` code; do
 
 Work in this order. Prepare public changes locally and get Marcus's approval before publishing, submitting to a store, changing repository settings or posting announcements.
 
-- [~] **R75 - Refresh the Chrome Web Store listing**. Google received v0.22.0 on 23 December 2026. Check the [listing copy and artwork](../chrome-web-store-listing.md) after review.
-- [~] **R82 - Prepare and verify a release**. [v0.22.0](https://github.com/koloki-co/clip-to-discourse/releases/tag/v0.22.0) is on GitHub. Complete R06, verify the installed version after store publication and check User API approval on a test forum.
-- [~] **R83 - Relaunch**. Koloki links to [clip.koloki.co](https://clip.koloki.co/). Once the store offers v0.22.0, link the website from the notebook article and show a worked clip on the existing [Meta topic](https://meta.discourse.org/t/392335), the blog and Koloki channels.
+- [~] **R82 - Verify the store installation**. The [Chrome Web Store](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi) serves v0.22.0 as of 24 December 2026. The downloaded files opened in a clean Chromium profile and the [GitHub ZIP](https://github.com/koloki-co/clip-to-discourse/releases/latest) worked unpacked in Brave and Edge. Check a native store installation and User API approval on a test forum.
+- [~] **R89 - Connect the store listing to the guide**. Check the [listing fields](../chrome-web-store-listing.md#listing-fields) with R06. Website currently opens Koloki and both Support and Privacy use GitHub redirects. After approval, verify the public links to the [guide](https://clip.koloki.co/), help and privacy pages.
+- [~] **R83 - Relaunch**. Koloki links to [clip.koloki.co](https://clip.koloki.co/). Link the guide from the notebook article and show a worked clip on the existing [Meta topic](https://meta.discourse.org/t/392335), the blog and Koloki channels.
 - [~] **R84 - Verify Chromium distribution**. Fresh-profile tests pass in Brave, Edge and Opera. A separate Vivaldi smoke test posted a link. Check native installation and complete Vivaldi QA. Review the [Edge submission and Opera decision](../docs/development/distribution.md) before publication. Revisit Safari if demand justifies a separate app distribution.
-- [~] **R89 - Publish the user guide**. The [website](https://clip.koloki.co/) is the repository homepage. Check the website, help and privacy links on the public listing after store review.
 
 ## Active development
 

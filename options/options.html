@@ -6,7 +6,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Clip to Discourse Settings</title>
+    <title>Clip To Discourse Settings</title>
     <link rel="stylesheet" href="../shared/theme.css" />
     <link rel="stylesheet" href="options.css" />
   </head>
@@ -17,9 +17,14 @@
         <div class="brand">
           <img class="brand-mark" src="../assets/images/clip-to-discourse-logo-128.png" alt="" />
           <div class="brand-copy">
-            <h1>Clip to Discourse Settings</h1>
-            <p>Connect your Discourse instance and set defaults.</p>
+            <h1>Clip To Discourse Settings</h1>
+            <p>Your browser sends clips directly to your Discourse forum. There is no Clip To Discourse server. The extension sends no data to Koloki.</p>
           </div>
+        </div>
+        <div class="header-actions">
+          <!-- The form's live region announces the same message once. -->
+          <span id="headerStatus" class="status" aria-hidden="true"></span>
+          <button class="primary save-settings" type="submit" form="settings-form" disabled>Save Settings</button>
         </div>
       </header>
 
@@ -255,9 +260,9 @@
 
         <div class="actions workspace-actions">
           <button class="secondary" type="button" id="testConnection">Test Connection</button>
-          <button class="primary" type="submit">Save Settings</button>
+          <button class="primary save-settings" type="submit" disabled>Save Settings</button>
+          <span id="status" class="status" role="status"></span>
         </div>
-        <p id="status" class="status" role="status"></p>
         </div>
       </form>
     </main>

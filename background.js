@@ -99,7 +99,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName === "local" && (changes.profiles || changes.activeProfileId)) {
     refreshActionIcon().catch((error) => console.error("Failed to update action icon:", error));
   }
-  if (areaName === "sync" && changes.useFaviconForIcon) {
+  if (areaName === "sync" && (changes.useFaviconForIcon || changes.allowHttp)) {
     refreshActionIcon().catch((error) => console.error("Failed to update action icon:", error));
   }
 });

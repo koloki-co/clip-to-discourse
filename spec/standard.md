@@ -89,6 +89,8 @@ Accessible via:
 or
 - Popup → “Settings” link/button
 
+The header and bottom of the form each have a **Save Settings** button. Both submit the same form. Disable both while saving or when the form matches the saved settings. Show **Settings saved.** beside both buttons on success and announce it once. Keep unsaved edits available after a failed save. Changing the theme saves it immediately.
+
 #### 4.2.1 Required settings
 
 - Discourse BaseURL e.g. https://forum.example.com, stored without trailing slash
@@ -229,7 +231,7 @@ Use `chrome.storage.local` for profiles (including credentials) and `activeProfi
 
 Use `chrome.storage.sync` for small non-sensitive global preferences such as `useFaviconForIcon`, `allowHttp`, and the selected theme.
 
-No server-side state required.
+There is no Clip To Discourse server. The extension must send clips and credentials directly to the selected forum and must not report data or usage to Koloki.
 
 ## 7. Permissions
 

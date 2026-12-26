@@ -3,6 +3,117 @@
 
 import { connectedAdminProfile, expect, test } from "./extension-fixtures.js";
 
+function saveButtons(page) {
+  return page.getByRole("button", { name: "Save Settings", exact: true });
+}
+
+test("both Save buttons track edits and confirm a save without scrolling away", async ({
+  extension, mockDiscourse, page
+}) => {
+  const profile = connectedAdminProfile({ baseUrl: mockDiscourse.baseUrl });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, allowHttp: true });
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await page.goto(extension.optionsUrl);
+  const buttons = saveButtons(page);
+  const top = buttons.first();
+  const bottom = buttons.last();
+  await expect(page.locator("#baseUrl")).toHaveValue(profile.baseUrl);
+  await expect(buttons).toHaveCount(2);
+  await expect(top).toBeInViewport();
+  await expect(top).toBeDisabled();
+  await expect(bottom).toBeDisabled();
+
+  const username = page.locator("#apiUsername");
+  await username.fill("changed");
+  await expect(top).toBeEnabled();
+  await expect(bottom).toBeEnabled();
+  await username.fill(profile.apiUsername);
+  await expect(top).toBeDisabled();
+  await expect(bottom).toBeDisabled();
+
+  await username.fill("");
+  await top.click();
+  await expect(page.locator("#headerStatus")).toContainText("Fix the highlighted fields");
+  await expect(top).toBeEnabled();
+  await expect(bottom).toBeEnabled();
+  await username.fill("new-user");
+  await expect(page.locator("#apiUsernameError")).toBeEmpty();
+  await top.press("Enter");
+  await expect(page.locator("#headerStatus")).toHaveText("Settings saved.");
+  await expect(page.locator("#headerStatus")).toBeInViewport();
+  await expect(top).toBeDisabled();
+  await expect(bottom).toBeDisabled();
+  expect((await extension.getStorage()).profiles[0].apiUsername).toBe("new-user");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("#textSelectionTemplate").fill("Quote: {{text-selection}}");
+  await expect(page.locator("#headerStatus")).toBeEmpty();
+  await expect(page.locator("#status")).toBeEmpty();
+  await expect(top).toBeEnabled();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await bottom.click();
+  await expect(page.locator("#status")).toHaveText("Settings saved.");
+  await expect(page.locator("#status")).toBeInViewport({ ratio: 1 });
+  await expect(top).toBeDisabled();
+  await expect(bottom).toBeDisabled();
+  await page.reload();
+  await expect(page.locator("#textSelectionTemplate")).toHaveValue("Quote: {{text-selection}}");
+  await expect(top).toBeDisabled();
+  await expect(bottom).toBeDisabled();
+});
+
+test("a failed save keeps edits available for retry from either button", async ({ extension, mockDiscourse, page }) => {
+  const profile = connectedAdminProfile({ baseUrl: mockDiscourse.baseUrl });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, allowHttp: true });
+  await page.goto(extension.optionsUrl);
+  const buttons = saveButtons(page);
+  await expect(page.locator("#apiUsername")).toHaveValue(profile.apiUsername);
+  await page.locator("#apiUsername").fill("retry-user");
+  await page.evaluate(() => {
+    const original = chrome.storage.local.set;
+    chrome.storage.local.set = async () => {
+      chrome.storage.local.set = original;
+      throw new Error("Test storage unavailable.");
+    };
+  });
+  await buttons.first().click();
+  await expect(page.locator("#headerStatus")).toHaveText("Test storage unavailable.");
+  await expect(page.locator("#status")).toHaveText("Test storage unavailable.");
+  await expect(buttons.first()).toBeEnabled();
+  await expect(buttons.last()).toBeEnabled();
+  expect((await extension.getStorage()).profiles[0].apiUsername).toBe(profile.apiUsername);
+  await buttons.last().click();
+  await expect(page.locator("#status")).toHaveText("Settings saved.");
+  expect((await extension.getStorage()).profiles[0].apiUsername).toBe("retry-user");
+  await expect(buttons.first()).toBeDisabled();
+  await expect(buttons.last()).toBeDisabled();
+});
+
+test("only unsaved settings enable Save, including changes to authentication tabs", async ({ extension, page }) => {
+  await page.goto(extension.optionsUrl);
+  const buttons = saveButtons(page);
+  await page.getByRole("button", { name: "Rename", exact: true }).click();
+  await page.locator("#profileName").fill("Unsaved name");
+  await expect(buttons.first()).toBeDisabled();
+  await page.locator("#cancelRenameProfile").click();
+  await page.getByRole("tab", { name: "Admin API Key" }).click();
+  await expect(buttons.first()).toBeEnabled();
+  await page.getByRole("tab", { name: /User API/ }).click();
+  await expect(buttons.first()).toBeDisabled();
+
+  const icon = page.locator("#useFaviconForIcon");
+  await icon.check();
+  await page.locator("#theme").selectOption("dark");
+  await expect.poll(async () => (await extension.getStorage()).theme).toBe("dark");
+  await expect(buttons.last()).toBeEnabled();
+  await icon.uncheck();
+  await expect(buttons.last()).toBeDisabled();
+  await page.locator("#defaultClipStyle").selectOption("full_text");
+  await expect(buttons.first()).toBeEnabled();
+  await page.locator("#defaultClipStyle").selectOption("title_url");
+  await expect(buttons.first()).toBeDisabled();
+});
+
 test("the popup and Settings link to the packaged homepage and source", async ({ extension, page }) => {
   const homepage = await extension.serviceWorker.evaluate(() => chrome.runtime.getManifest().homepage_url);
   expect(homepage).toBe("https://clip.koloki.co/");
@@ -36,7 +147,7 @@ test("creates, saves, switches, and persists distinct profiles with host access"
   await page.getByRole("checkbox", { name: "Allow HTTP connections (advanced)" }).check();
   await page.getByRole("textbox", { name: "Discourse API Username" }).fill("e2e-user-a");
   await page.getByRole("textbox", { name: /Discourse API Key/ }).fill("e2e-not-a-secret-a");
-  await page.getByRole("button", { name: "Save Settings" }).click();
+  await saveButtons(page).first().click();
   await expect(page.getByRole("status").last()).toContainText("Settings saved");
   await expect.poll(() => extension.hasHostPermission(mockDiscourse.baseUrl)).toBe(true);
 
@@ -54,11 +165,11 @@ test("creates, saves, switches, and persists distinct profiles with host access"
   await page.getByRole("combobox", { name: "Default Clip Style" }).selectOption("full_text");
   await page.getByRole("combobox", { name: "Default Destination" }).selectOption("append_topic");
   await page.getByLabel("Default topic link or ID").fill(`${mockDiscourse.baseUrl}/t/research/345/2`);
-  await page.getByRole("button", { name: "Save Settings" }).click();
+  await saveButtons(page).last().click();
   await expect(page.getByRole("status").last()).toContainText("switch profiles");
   await page.getByLabel("Default topic link or ID").fill(`${mockDiscourse.alternate.baseUrl}/t/research/345/2`);
   await page.locator("#titleTemplate").fill("Forum B: {{title}}");
-  await page.getByRole("button", { name: "Save Settings" }).click();
+  await saveButtons(page).last().click();
   await expect(page.getByRole("status").last()).toContainText("Settings saved");
 
   await page.getByRole("option", { name: "Forum A" }).click();
@@ -76,6 +187,7 @@ test("creates, saves, switches, and persists distinct profiles with host access"
   await expect(page.getByRole("combobox", { name: "Default Clip Style" })).toHaveValue("full_text");
   await expect(page.getByRole("combobox", { name: "Default Destination" })).toHaveValue("append_topic");
   await expect(page.getByLabel("Default topic link or ID")).toHaveValue("345");
+  await expect(saveButtons(page).first()).toBeDisabled();
   await expect(page.locator("#titleTemplate")).toHaveValue("Forum B: {{title}}");
   await expect.poll(async () => {
     const storage = await extension.getStorage();
@@ -110,10 +222,16 @@ test("renames, duplicates, and confirms deletion of profiles", async ({ extensio
   });
   await page.goto(extension.optionsUrl);
 
+  await expect(page.locator("#defaultClipStyle")).toHaveValue("full_text");
+  await page.locator("#defaultClipStyle").selectOption("excerpt");
   await page.getByRole("button", { name: "Rename", exact: true }).click();
   await page.getByRole("textbox", { name: "Profile name" }).fill("Research archive");
   await page.getByRole("button", { name: "Save Name" }).click();
   await expect(page.getByRole("option", { name: "Research archive" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#defaultClipStyle")).toHaveValue("excerpt");
+  await expect(saveButtons(page).first()).toBeEnabled();
+  await page.locator("#defaultClipStyle").selectOption("full_text");
+  await expect(saveButtons(page).first()).toBeDisabled();
 
   await page.getByRole("button", { name: "Duplicate" }).click();
   await expect(page.getByRole("option", { name: "Research archive copy" })).toHaveAttribute("aria-selected", "true");
@@ -133,22 +251,37 @@ test("renames, duplicates, and confirms deletion of profiles", async ({ extensio
 });
 
 test("connects a fresh profile with User API device approval", async ({ context, extension, mockDiscourse, page }) => {
+  await extension.setStorage({ allowHttp: true });
   await page.goto(extension.optionsUrl);
   await page.getByLabel("Discourse BaseURL").fill(mockDiscourse.baseUrl);
-  await page.locator("#allowHttp").check();
+  await page.locator("#defaultTags").fill("unsaved");
   const activation = context.waitForEvent("page");
   await page.getByRole("button", { name: "Authorize Clip To Discourse" }).click();
   await expect(page.locator("#userApiDeviceCode")).toHaveText("TEST-CODE");
+  await expect(saveButtons(page).first()).toBeDisabled();
+  await expect(saveButtons(page).last()).toBeDisabled();
   expect((await extension.getStorage()).profiles[0].userApiKey).toBeFalsy();
   const forum = await activation;
   await expect(forum).toHaveURL(`${mockDiscourse.baseUrl}/activate`);
   await forum.getByRole("button", { name: "Approve test device" }).click();
   await expect(page.locator("#userApiStatus")).toContainText("Connected as @e2e-user");
+  await expect(page.locator("#defaultTags")).toHaveValue("unsaved");
+  await expect(saveButtons(page).first()).toBeEnabled();
+  await page.locator("#defaultTags").clear();
+  await expect(saveButtons(page).first()).toBeDisabled();
+  await expect(saveButtons(page).last()).toBeDisabled();
   const [profile] = (await extension.getStorage()).profiles;
-  expect(profile).toMatchObject({ baseUrl: mockDiscourse.baseUrl, userApiKey: "test-only-user-key" });
+  expect(profile).toMatchObject({ baseUrl: mockDiscourse.baseUrl, userApiKey: "test-only-user-key", defaultTags: "" });
   const verified = mockDiscourse.requests.find(({ path }) => path === "/session/current.json");
   expect(verified.headers["user-api-key"]).toBe(profile.userApiKey);
   expect(verified.headers["user-api-client-id"]).toBe(profile.userApiClientId);
+
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Revoke authorization" }).click();
+  await expect(page.locator("#status")).toContainText("authorization revoked");
+  await expect(saveButtons(page).first()).toBeDisabled();
+  await expect(saveButtons(page).last()).toBeDisabled();
+  expect((await extension.getStorage()).profiles[0].userApiKey).toBe("");
 });
 
 test("loads visible categories and tests the configured connection", async ({
@@ -255,7 +388,7 @@ test("caches the destination favicon when the toolbar setting is enabled", async
   await page.goto(extension.optionsUrl);
   const useFavicon = page.getByRole("checkbox", { name: "Use destination site favicon for the toolbar icon" });
   await useFavicon.check();
-  await page.getByRole("button", { name: "Save Settings" }).click();
+  await saveButtons(page).first().click();
   await expect(page.getByRole("status").last()).toContainText("Settings saved");
   await expect.poll(async () => {
     const storage = await extension.getStorage();
@@ -266,7 +399,7 @@ test("caches the destination favicon when the toolbar setting is enabled", async
   expect(await extension.getActionTitle()).toBe("Clip To Discourse");
 
   await useFavicon.uncheck();
-  await page.getByRole("button", { name: "Save Settings" }).click();
+  await saveButtons(page).last().click();
   await expect.poll(async () => (await extension.getStorage()).useFaviconForIcon).toBe(false);
   await expect(page.getByRole("status").last()).toContainText("Settings saved");
 });

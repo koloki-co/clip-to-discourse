@@ -135,6 +135,10 @@ export async function startMockDiscourse() {
         ? { status: "authorized", payload: devicePayload } : { status: "authorization_pending" }));
       return;
     }
+    if (request.method === "POST" && url.pathname === "/user-api-key/revoke") {
+      response.writeHead(204).end();
+      return;
+    }
 
     response.writeHead(404).end(JSON.stringify({ errors: ["Not found"] }));
   });

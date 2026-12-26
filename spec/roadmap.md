@@ -13,18 +13,11 @@ Legend: [ ] not started, [~] in progress. Every item has a stable `Rxx` code; do
 
 Work in this order. Prepare public changes locally and get Marcus's approval before publishing, submitting to a store, changing repository settings or posting announcements.
 
-- [~] **R82 - Verify the store installation**. The [Chrome Web Store](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi) serves v0.22.0 as of 24 December 2026. The downloaded files opened in a clean Chromium profile and the [GitHub ZIP](https://github.com/koloki-co/clip-to-discourse/releases/latest) worked unpacked in Brave and Edge. Check a native store installation and User API approval on a test forum.
-- [~] **R89 - Connect the store listing to the guide**. Check the [listing fields](../chrome-web-store-listing.md#listing-fields) with R06. Website currently opens Koloki and both Support and Privacy use GitHub redirects. After approval, verify the public links to the [guide](https://clip.koloki.co/), help and privacy pages.
-- [~] **R83 - Relaunch**. Koloki links to [clip.koloki.co](https://clip.koloki.co/). Link the guide from the notebook article and show a worked clip on the existing [Meta topic](https://meta.discourse.org/t/392335), the blog and Koloki channels.
-- [~] **R84 - Verify Chromium distribution**. Fresh-profile tests pass in Brave, Edge and Opera. A separate Vivaldi smoke test posted a link. Check native installation and complete Vivaldi QA. Review the [Edge submission and Opera decision](../docs/development/distribution.md) before publication. Revisit Safari if demand justifies a separate app distribution.
+- [~] **R89 - Connect the store listing to the guide**. Marcus updated the [listing fields](../chrome-web-store-listing.md#listing-fields). Verify Website, Support and Privacy on the [public Chrome Web Store listing](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi) once the new links appear.
+- [~] **R84 - Verify Chromium distribution**. Confirm company enrolment and resolve the HTTP option before [Microsoft Edge Add-ons submission](../docs/development/distribution.md#microsoft-edge-add-ons). After certification, verify installation, User API approval and posting from the published build. Add the store link to the guide. Track Vivaldi QA separately from the relaunch. Defer Opera and Safari listings until there is demand.
+- [~] **R83 - Relaunch**. Once the Chrome links and Edge listing are verified, link the guide from the notebook article and show a worked clip on the existing [Meta topic](https://meta.discourse.org/t/392335), the blog and Koloki channels.
 
 ## Active development
-
-### v1.0 Release Readiness
-
-Gate items that must close before bumping to `1.0.0`.
-
-- [~] **R06 - Verify the Chrome Web Store Privacy practices form**. The policy URL and permission explanations are updated and all three limited-use certifications are ticked. Confirm the saved data usage categories against the [disclosure checklist](../privacy-permission-justification.md), [policy](https://clip.koloki.co/privacy/), release manifest and [Google's requirements](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq).
 
 ### Security And Privacy
 

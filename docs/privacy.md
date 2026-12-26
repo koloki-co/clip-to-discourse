@@ -3,9 +3,11 @@
 
 # Clip To Discourse privacy policy
 
-Koloki Ltd develops Clip To Discourse. The extension converts web content to Markdown in your browser. Koloki runs no clipping service and receives no analytics, clips or account keys from the extension. There is no advertising or sale of user data.
+**There is no Clip To Discourse server.** Your browser converts the page to Markdown. If you post a clip, your browser sends it directly to the Discourse forum you choose. You can also copy Markdown without connecting to a forum.
 
-Clip To Discourse uses and transfers user data in accordance with the Chrome Web Store User Data Policy, including its [Limited Use requirements](https://developer.chrome.com/docs/webstore/program-policies/limited-use). It uses this data only to prepare your clips, manage your forum connections and send the posts you choose to publish.
+The extension has no mechanism for sending data back to its developer, Koloki Ltd. We receive no clips, browsing history, account details or usage reports. The extension contains no analytics or advertising. We do not sell user data.
+
+This policy covers Clip To Discourse in Microsoft Edge and all other supported browsers.
 
 ## What the extension reads
 
@@ -27,6 +29,18 @@ If you open the extension on a private message or email, it can read that corres
 - Browser sync can carry the theme, toolbar icon preference and HTTP opt-in across devices.
 - Browser session storage keeps up to five recent destination topic IDs and fingerprints of up to 50 clipped URLs for each connection. It uses a fingerprint of the profile and credentials to separate accounts. These records support recent topic suggestions and duplicate reminders. Copying adds no record.
 
-Use **Clear recent clips** for the current connection or restart the browser to clear session records. Use **Revoke authorization** before removing a User API profile. Ask your administrator to revoke a manually issued key. Deleting a profile removes its saved settings and keys. Uninstalling clears local extension storage. Manage browser sync separately. Remove published clips on the forum itself.
+## Review or remove your data
+
+Open **Settings** to review your profiles and preferences. Use **Clear recent clips** in the popup for the current connection or restart the browser to clear session records. Use **Revoke authorization** before removing a User API profile. Ask your administrator to revoke a manually issued key. Deleting a profile removes its saved settings and keys. Uninstalling clears local extension storage. Manage browser sync separately. Remove published clips on the forum itself.
+
+In Microsoft Edge, open `edge://extensions` and choose **Details** for Clip To Discourse to review or remove site access.
+
+## Visiting this guide
+
+Opening this guide is a separate website visit. GitHub Pages hosts the guide and your browser may ask GitHub for repository statistics. These requests include your IP address. The extension does not load this guide or request these statistics when you clip or copy a page.
+
+## Store policy and contact
+
+Clip To Discourse uses and transfers user data in accordance with the Chrome Web Store User Data Policy, including its [Limited Use requirements](https://developer.chrome.com/docs/webstore/program-policies/limited-use). It uses this data only to prepare your clips, manage your forum connections and send the posts you choose to publish.
 
 For privacy enquiries contact [Koloki Ltd](mailto:info@koloki.co). [Report a security concern privately](https://github.com/koloki-co/clip-to-discourse/security/policy).

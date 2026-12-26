@@ -7,6 +7,8 @@ Copy a passage as Markdown or post it straight to your Discourse forum as a topi
 
 [Install from the Chrome Web Store](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi) · [Browser instructions and ZIP download](install.md)
 
+**Your browser sends clips straight to your forum.** There is no Clip To Discourse server. The extension sends no data to Koloki. [How your data is handled](privacy.md)
+
 ## Copy a quote without an account
 
 1. On an ordinary web page, highlight a paragraph. Click the extension icon or press `Ctrl+Shift+K` (`Command+Shift+K` on macOS).
@@ -22,7 +24,7 @@ Want a link instead? Choose **Title + URL**. **Title + URL + excerpt** adds a sh
 1. Open **Settings** or **Connect a forum**. Enter your forum's base address, such as `https://forum.example.org`. Include any path where the forum is installed, such as `/community`. Leave off the topic path.
 2. Choose **User API**, then **Authorize Clip To Discourse**. Allow browser access to your forum. Check the address before you sign in.
 3. Keep Settings open. Approve access in Discourse, entering the code from Settings if asked. Check which account connected. If the site blocks User API keys, see [connection help](help.md).
-4. Choose a default category for new topics or paste a topic link for replies. Choose **Save Settings**.
+4. Choose a default category for new topics or paste a topic link for replies. Choose **Save Settings** at the top right or bottom of the page. Both buttons turn grey when there are no changes left to save.
 
 ![Settings with a sample Discourse address and the recommended User API option](images/connect-forum.png)
 

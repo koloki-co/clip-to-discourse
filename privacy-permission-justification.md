@@ -3,7 +3,7 @@
 
 # Chrome Web Store privacy practices
 
-The answers below are for the version that adds **Copy Markdown**. In the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole), open **Clip To Discourse** and choose **Privacy practices**. Each paragraph under a field heading can be pasted into the corresponding box.
+In the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole), open **Clip To Discourse** and choose **Privacy practices**. Each paragraph under a field heading can be pasted into the corresponding box.
 
 ## Single purpose description
 
@@ -33,7 +33,7 @@ Clip To Discourse adds a clipping option to the menu that appears when the user 
 
 ### Host permission justification
 
-Users can connect Clip To Discourse to any Discourse forum, including one they host themselves. The extension cannot know the forum's address in advance, so it asks for access to the specific site the user enters in Settings. It connects directly to that forum to authorise, test or revoke access, look up categories, tags and topic titles, and send the clips the user chooses to post. It can also fetch the forum's icon for the toolbar. The extension requires HTTPS unless the user explicitly enables HTTP in Settings.
+Users can connect Clip To Discourse to any Discourse forum, including one they host themselves. The extension cannot know the forum's address in advance, so it asks for access to the specific site the user enters in Settings. It connects directly to that forum to authorise, test or revoke access, look up categories, tags and topic titles, and send the clips the user chooses to post. It can also fetch the forum's icon for the toolbar. There is no Clip To Discourse server and the extension sends no data to Koloki. The extension requires HTTPS unless the user explicitly enables HTTP in Settings.
 
 ## Remote code
 

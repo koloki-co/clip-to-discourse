@@ -88,6 +88,14 @@ describe("clipTabWithProfileDefaults", () => {
     expect(body.topic_id).toBe(99);
   });
 
+  it("rejects a saved HTTP forum before the shortcut reads the tab or sends a clip", async () => {
+    const executeScript = stubScripting();
+    await expect(clipTabWithProfileDefaults(tab, { ...connectedProfile, baseUrl: "http://forum.example" }))
+      .rejects.toThrow(/not set up/);
+    expect(executeScript).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("rejects when the profile has no stored credentials", async () => {
     stubScripting();
 

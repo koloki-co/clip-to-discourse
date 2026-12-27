@@ -13,8 +13,8 @@ Legend: [ ] not started, [~] in progress. Every item has a stable `Rxx` code; do
 
 Work in this order. Prepare public changes locally and get Marcus's approval before publishing, submitting to a store, changing repository settings or posting announcements.
 
-- [~] **R89 - Connect the store listing to the guide**. Marcus updated the [listing fields](../chrome-web-store-listing.md#listing-fields). Verify Website, Support and Privacy on the [public Chrome Web Store listing](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi) once the new links appear.
-- [~] **R84 - Verify Chromium distribution**. Confirm company enrolment and resolve the HTTP option before [Microsoft Edge Add-ons submission](../docs/development/distribution.md#microsoft-edge-add-ons). After certification, verify installation, User API approval and posting from the published build. Add the store link to the guide. Track Vivaldi QA separately from the relaunch. Defer Opera and Safari listings until there is demand.
+- [~] **R89 - Connect the store listing to the guide**. Support and Privacy now link to the guide. Verify that Website under Details on the [public Chrome Web Store listing](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi) opens [the guide](https://clip.koloki.co/). The verified publisher link should still open Koloki.
+- [~] **R84 - Verify Chromium distribution**. Enrol Koloki Ltd and complete company verification before [Microsoft Edge Add-ons submission](../docs/development/distribution.md#microsoft-edge-add-ons). Check the HTTPS-only release ZIP and live privacy policy. After certification, verify installation, User API approval and posting from the published build. Add the store link to the guide. Track Vivaldi QA separately from the relaunch. Defer Opera and Safari listings until there is demand.
 - [~] **R83 - Relaunch**. Once the Chrome links and Edge listing are verified, link the guide from the notebook article and show a worked clip on the existing [Meta topic](https://meta.discourse.org/t/392335), the blog and Koloki channels.
 
 ## Active development

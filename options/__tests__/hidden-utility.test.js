@@ -10,8 +10,7 @@ import { describe, expect, it } from "vitest";
 // options.css, so later single-class rules that set `display` (.hint,
 // .checkbox) used to beat it on equal specificity. The markup carried the
 // `hidden` class and the JS toggled it correctly, but the elements stayed on
-// screen - most visibly the plaintext-credentials HTTP warning, which is
-// meant to appear only once "Allow HTTP connections" is ticked.
+// screen.
 
 function read(relativePath) {
   return readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), "utf8");
@@ -47,23 +46,19 @@ describe.each([
   });
 });
 
-describe("options page HTTP warning", () => {
+describe("options page device code", () => {
   it("stays hidden until the hidden class is removed, then renders", () => {
     const dom = renderPage("../options.html", "../options.css");
     const { document, getComputedStyle } = dom.window;
 
-    const warning = document.getElementById("httpWarning");
-    const toggle = document.querySelector(".allow-http-toggle");
+    const panel = document.getElementById("userApiDeviceCodePanel");
 
-    expect(warning.classList.contains("hidden")).toBe(true);
-    expect(getComputedStyle(warning).display).toBe("none");
-    expect(getComputedStyle(toggle).display).toBe("none");
+    expect(panel.classList.contains("hidden")).toBe(true);
+    expect(getComputedStyle(panel).display).toBe("none");
 
     // The utility must not permanently suppress the element.
-    warning.classList.remove("hidden");
-    toggle.classList.remove("hidden");
-    expect(getComputedStyle(warning).display).toBe("block");
-    expect(getComputedStyle(toggle).display).toBe("flex");
+    panel.classList.remove("hidden");
+    expect(getComputedStyle(panel).display).not.toBe("none");
 
     dom.window.close();
   });

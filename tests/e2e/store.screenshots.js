@@ -71,7 +71,7 @@ test("post a selection with tags", async ({ page, extension, mockDiscourse }) =>
   const profile = connectedAdminProfile({
     name: "Night Sky Club", baseUrl: mockDiscourse.baseUrl, overrides: { defaultTags: "astronomy, reading-list" }
   });
-  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, allowHttp: true });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id });
   const popup = await openClip(page, extension, "/perseids", perseids);
   const category = popup.getByLabel("Category", { exact: true });
   await category.focus();
@@ -98,7 +98,10 @@ test("reply to a topic by link in dark mode", async ({ page, extension, context,
   // Use a stable example address in the visible field. Only the loopback
   // fixture receives the request, including the dummy profile's headers.
   await context.route(`${forum}/t/345.json`, async route => {
-    const response = await route.fetch({ url: `${mockDiscourse.baseUrl}/t/345.json` });
+    // The API client is outside the browser's temporary certificate trust.
+    const response = await context.request.get(`${mockDiscourse.baseUrl}/t/345.json`, {
+      headers: route.request().headers(), ignoreHTTPSErrors: true, maxRedirects: 0
+    });
     await route.fulfill({ response });
   });
   const profile = connectedAdminProfile({ name: "My notebook", baseUrl: forum });
@@ -124,8 +127,8 @@ test("connect a second forum with the User API", async ({ page, extension }) => 
   const profiles = [{ id: "notes", name: "My notebook" }, { id: "club", name: "Night Sky Club" }];
   await extension.setStorage({ profiles, activeProfileId: "club" });
   await page.goto(extension.optionsUrl);
-  await page.getByLabel("Discourse BaseURL").fill(forum);
-  await page.getByLabel("Discourse BaseURL").blur();
+  await page.getByLabel("Forum address (HTTPS)").fill(forum);
+  await page.getByLabel("Forum address (HTTPS)").blur();
   await expect(page.getByRole("button", { name: "Authorize Clip To Discourse" })).toBeVisible();
   await saveScreenshot("connect-forum", await zoomedScreenshot(page, 856, 535, screen.width / 856));
   for (const width of [768, 390]) {

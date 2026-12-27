@@ -3,6 +3,7 @@
 
 import { AUTH_METHODS, CLIP_STYLES, DESTINATIONS, THEMES } from "./constants.js";
 import { DEFAULT_CLIP_TEMPLATES } from "./markdown.js";
+import { isValidForumUrl } from "./forum-url.js";
 import { withStorageLock } from "./storage-lock.js";
 import { normalizeTheme } from "./theme.js";
 
@@ -35,7 +36,6 @@ export const DEFAULT_PROFILE = {
 
 export const DEFAULT_GLOBAL_SETTINGS = {
   useFaviconForIcon: false,
-  allowHttp: false,
   theme: THEMES.SYSTEM
 };
 
@@ -44,10 +44,10 @@ export const DEFAULT_GLOBAL_SETTINGS = {
  * Discourse API call. Does not verify the credentials actually work - see
  * `testConnection` in `shared/discourse.js` for that.
  * @param {object} profile - A profile as returned by {@link getSettingsState}, or `null`/`undefined`.
- * @returns {boolean} `true` if `baseUrl` is set and, depending on `authMethod`, either `userApiKey` or both `apiUsername` and `apiKey` are set.
+ * @returns {boolean} `true` for a valid HTTPS forum address with credentials for the selected authentication method.
  */
 export function isProfileConnected(profile) {
-  if (!profile?.baseUrl) {
+  if (!isValidForumUrl(profile?.baseUrl)) {
     return false;
   }
   if (profile.authMethod === AUTH_METHODS.USER_API) {
@@ -158,9 +158,6 @@ async function readState() {
   const useFaviconForIcon = typeof syncData.useFaviconForIcon === "boolean"
     ? syncData.useFaviconForIcon
     : DEFAULT_GLOBAL_SETTINGS.useFaviconForIcon;
-  const allowHttp = typeof syncData.allowHttp === "boolean"
-    ? syncData.allowHttp
-    : DEFAULT_GLOBAL_SETTINGS.allowHttp;
   const theme = normalizeTheme(syncData.theme);
 
   // Profiles already in local storage (normal post-migration state).
@@ -175,7 +172,7 @@ async function readState() {
       || syncData.theme !== theme
       || authMethodsChanged;
 
-    return { source: "local", syncData, profiles, activeProfileId, useFaviconForIcon, allowHttp, theme, needsRepair };
+    return { source: "local", syncData, profiles, activeProfileId, useFaviconForIcon, theme, needsRepair };
   }
 
   // Migration needed: profiles still in sync (pre-R61 layout).
@@ -184,11 +181,11 @@ async function readState() {
     const activeProfileId = profiles.some((profile) => profile.id === syncData.activeProfileId)
       ? syncData.activeProfileId
       : profiles[0].id;
-    return { source: "sync-migrate", syncData, profiles, activeProfileId, useFaviconForIcon, allowHttp, theme, needsRepair: true };
+    return { source: "sync-migrate", syncData, profiles, activeProfileId, useFaviconForIcon, theme, needsRepair: true };
   }
 
   // Legacy single-profile keys in sync (pre-multi-profile layout).
-  return { source: "legacy-migrate", syncData, profiles: null, activeProfileId: "", useFaviconForIcon, allowHttp, theme, needsRepair: true };
+  return { source: "legacy-migrate", syncData, profiles: null, activeProfileId: "", useFaviconForIcon, theme, needsRepair: true };
 }
 
 function getGlobalSettingsRepairs(syncData, useFaviconForIcon, theme) {
@@ -206,7 +203,7 @@ function getGlobalSettingsRepairs(syncData, useFaviconForIcon, theme) {
 // the write cannot clobber a concurrent update from another context.
 async function loadStateLocked() {
   const state = await readState();
-  const { useFaviconForIcon, allowHttp, theme } = state;
+  const { useFaviconForIcon, theme } = state;
 
   if (state.source === "local") {
     if (state.needsRepair) {
@@ -219,7 +216,7 @@ async function loadStateLocked() {
         await chrome.storage.sync.set(globalRepairs);
       }
     }
-    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon, allowHttp, theme };
+    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon, theme };
   }
 
   if (state.source === "sync-migrate") {
@@ -233,7 +230,7 @@ async function loadStateLocked() {
     if (Object.keys(globalRepairs).length > 0) {
       await chrome.storage.sync.set(globalRepairs);
     }
-    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon, allowHttp, theme };
+    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon, theme };
   }
 
   // Legacy single-profile migration: build from old sync keys into local.
@@ -259,7 +256,7 @@ async function loadStateLocked() {
     await chrome.storage.sync.set(globalRepairs);
   }
 
-  return { profiles, activeProfileId, useFaviconForIcon, allowHttp, theme };
+  return { profiles, activeProfileId, useFaviconForIcon, theme };
 }
 
 // Load settings; ordinary reads never write, and migration or repair happens
@@ -267,7 +264,7 @@ async function loadStateLocked() {
 async function loadState() {
   const state = await readState();
   if (state.profiles && !state.needsRepair) {
-    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon: state.useFaviconForIcon, allowHttp: state.allowHttp, theme: state.theme };
+    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon: state.useFaviconForIcon, theme: state.theme };
   }
   return withProfilesLock(loadStateLocked);
 }
@@ -277,7 +274,7 @@ async function loadState() {
  * transparently migrates legacy storage layouts or repairs inconsistent
  * state under a cross-context lock the first time it's needed, so callers
  * never need to handle migration themselves.
- * @returns {Promise<{profiles: object[], activeProfileId: string, activeProfile: object|undefined, useFaviconForIcon: boolean, allowHttp: boolean, theme: string}>}
+ * @returns {Promise<{profiles: object[], activeProfileId: string, activeProfile: object|undefined, useFaviconForIcon: boolean, theme: string}>}
  */
 export async function getSettingsState() {
   const state = await loadState();
@@ -290,18 +287,15 @@ export async function getSettingsState() {
 
 /**
  * Persist a partial update to the global (non-profile) settings:
- * `useFaviconForIcon`, `allowHttp`, `theme`. Fields absent or of the wrong
+ * `useFaviconForIcon`, `theme`. Fields absent or of the wrong
  * type in `partial` are left unchanged; unrecognized keys are ignored.
- * @param {{useFaviconForIcon?: boolean, allowHttp?: boolean, theme?: string}} partial
+ * @param {{useFaviconForIcon?: boolean, theme?: string}} partial
  * @returns {Promise<void>}
  */
 export async function saveGlobalSettings(partial) {
   const updates = {};
   if (typeof partial.useFaviconForIcon === "boolean") {
     updates.useFaviconForIcon = partial.useFaviconForIcon;
-  }
-  if (typeof partial.allowHttp === "boolean") {
-    updates.allowHttp = partial.allowHttp;
   }
   if (typeof partial.theme === "string") {
     updates.theme = normalizeTheme(partial.theme);

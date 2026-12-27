@@ -7,7 +7,7 @@ Thanks for helping improve Clip to Discourse! This guide covers local setup, tes
 
 ## Prerequisites
 
-- Node.js 22.12+ and npm, plus `zip` and `unzip`.
+- Node.js 22.12+ and npm, plus `zip`, `unzip` and OpenSSL 1.1.1 or later for the browser tests.
 - Playwright Chromium, installed once with `npx playwright install chromium`.
 
 ## Local setup
@@ -38,7 +38,7 @@ Only enable publishing after approval. In GitHub Pages, select GitHub Actions as
 
 ## Browser Extension Tests
 
-`npm run test:e2e` bundles and loads the unpacked extension into a temporary persistent Chromium profile. Tests use loopback fixture servers and dummy credentials; non-loopback HTTP traffic is blocked. Because headless Chromium cannot accept extension host-access prompts, a temporary manifest copy pregrants only the mock API host while preserving and checking the production manifest's optional-access contract.
+`npm run test:e2e` loads the packaged extension into a temporary Chromium profile. The source article uses HTTP and the mock forum uses HTTPS. Both servers run on loopback with dummy data. Each test worker generates a short-lived certificate with OpenSSL and tells the isolated browser to trust its public key. No system trust settings change. Headless Chromium cannot accept extension host-access prompts, so the tests check the package requests only optional HTTPS access and grant the mock forum host in a temporary manifest copy.
 
 The release and Chrome Web Store publishing workflows install Chromium and run this suite before creating or uploading a release package.
 

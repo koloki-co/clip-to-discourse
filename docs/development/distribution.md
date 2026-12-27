@@ -7,14 +7,14 @@ See [Install](../install.md) for the Chrome Web Store and the unpacked GitHub re
 
 ## Chromium tests
 
-Run `npm ci` and `npx playwright install chromium` first. Use a fresh unpacked copy of the ZIP, temporary profiles and the loopback Discourse fixture:
+Install OpenSSL, then run `npm ci` and `npx playwright install chromium`. The tests use a fresh unpacked copy of the ZIP, temporary profiles and an HTTPS loopback Discourse fixture:
 
 ```sh
 npm run test:e2e
 CLIP_TEST_BROWSER=/path/to/browser npx playwright test
 ```
 
-On 22 December 2026 the development build passed all 17 tests in Chromium, Brave 159.1.101.66, Edge 159.0.4402.72 and Opera 142.0.6098.63 on Linux. The suite covers copying, editing, User API device approval, posting with dummy credentials, profiles, tags and themes. Marcus also uses the released extension daily in Brave. The tests pregrant the loopback host in the temporary copy. Check store installation, permission prompts and approval on a test forum separately before announcing support.
+On 27 December 2026 the HTTPS-only development build passed all 22 tests in Chromium, Brave 159.1.101.68 and Edge 159.0.4402.72 on Linux. The suite covers copying, editing, User API device approval, posting with dummy credentials, profiles, tags and themes. It also checks that a saved HTTP profile stays disconnected while the user can still copy Markdown from an HTTP page. The tests pregrant the HTTPS loopback host in the temporary copy. Check store installation, permission prompts and approval on a test forum separately before announcing support.
 
 In a separate check with temporary profiles on a virtual display, the pinned Chromium and Brave toolbar icons showed the extension logo before connection. Turning on the forum favicon in Settings showed the fixture's icon. Turning it off restored the original 16 × 16 pixels in both browsers.
 
@@ -32,16 +32,18 @@ CLIP_TEST_EDGE=1 CLIP_SCREENSHOTS=1 CLIP_TEST_BROWSER=/path/to/msedge npx playwr
 
 The Edge ZIP uses the same runtime with a Support link in place of the Chrome Web Store link. The manifest has no `update_url`. The last command writes five 1280 × 800 screenshots to `.private/edge/`. Microsoft recommends a 300 × 300 px listing logo and accepts 128 × 128 px as a minimum. The promotional tiles are optional.
 
-Before submission, check the [Edge developer policies](https://learn.microsoft.com/en-us/legal/microsoft-edge/extensions/developer-policies) against the package and the published [privacy policy](../privacy.md). Sections 1.2 and 1.5.5 require secure transmission of sensitive data. The current advanced HTTP option can send credentials in plaintext. Resolve this before uploading a store build.
+On 27 December a separate check loaded the unmodified development ZIP contents in a fresh Edge profile. Edge initially granted no host access. Accepting the native permission prompt granted access only to the HTTPS loopback host. User API device approval, a new topic, a reply and revocation succeeded against the mock forum.
+
+Before submission, check the [Edge developer policies](https://learn.microsoft.com/en-us/legal/microsoft-edge/extensions/developer-policies) against the package and the published [privacy policy](../privacy.md). Sections 1.2 and 1.5.5 require secure transmission of sensitive data. Verify that the release ZIP requests optional HTTPS access only and that a saved HTTP profile cannot post.
 
 1. Load the extracted `clip-to-discourse-edge.zip` through Developer mode in `edge://extensions`. Exercise the first clip and both posting destinations. Record the results against the exact release version.
-2. In [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview), choose the Koloki publisher account. Create a listing for Clip To Discourse. Use the manifest summary and the [store copy](https://github.com/koloki-co/clip-to-discourse/blob/main/chrome-web-store-listing.md), omitting the Chrome requirement. Provide the support and privacy URLs, language, category and data handling answers.
+2. Complete [company enrolment and verification](https://learn.microsoft.com/en-us/microsoft-edge/extensions/publish/create-dev-account) for Koloki Ltd. In [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge/overview), create a listing for Clip To Discourse. Use the manifest summary and the [store copy](https://github.com/koloki-co/clip-to-discourse/blob/main/chrome-web-store-listing.md), omitting the Chrome requirement. Provide the support and privacy URLs, language, category and data handling answers.
 3. Reviewer instructions: open an ordinary article, select a paragraph, open the extension, preview and copy. For posting, provide a disposable test forum via the store's private reviewer field. Include the forum address, a restricted test account and a writable category. Never include production credentials or an API key in the ZIP.
 4. Check [Microsoft's porting guide](https://learn.microsoft.com/en-us/microsoft-edge/extensions-chromium/developer-guide/port-chrome-extension) and [submission fields](https://learn.microsoft.com/en-us/microsoft-edge/extensions-chromium/publish/publish-extension). Obtain approval before uploading or submitting. After certification, check the public version and repeat the install test.
 
 ## Opera
 
-Defer a separate catalogue entry until users request it. The same ZIP passes the browser suite. An extra listing adds another submission and update cycle. [Opera's guidelines](https://help.opera.com/en/extensions/publishing-guidelines/) prefer 612 × 408 screenshots, up to 800 × 600, so a submission would need its own captures. Check the install route on the target desktop version before advertising it.
+Defer a separate catalogue entry until users request it. Opera 142.0.6098.63 passed the earlier 17-test suite on 22 December 2026. An extra listing adds another submission and update cycle. [Opera's guidelines](https://help.opera.com/en/extensions/publishing-guidelines/) prefer 612 × 408 screenshots, up to 800 × 600, so a submission would need its own captures. Check the install route on the target desktop version before advertising it.
 
 ## Firefox desktop preview
 

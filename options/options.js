@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import { topicIdFromInput } from "../shared/destination.js";
+import { isValidForumUrl } from "../shared/forum-url.js";
 
 import {
   getSettingsState,
@@ -72,15 +73,12 @@ const userApiDeviceCode = document.getElementById("userApiDeviceCode");
 const defaultCategoryStatus = document.getElementById("defaultCategoryStatus");
 const defaultTagsDatalist = document.getElementById("default-tags-list");
 const defaultTagsStatus = document.getElementById("defaultTagsStatus");
-const httpWarning = document.getElementById("httpWarning");
-const allowHttpToggle = document.querySelector(".allow-http-toggle");
 
 // Cache field references to simplify validation and save logic.
 const fields = {
   useFaviconForIcon: document.getElementById("useFaviconForIcon"),
   theme: document.getElementById("theme"),
   baseUrl: document.getElementById("baseUrl"),
-  allowHttp: document.getElementById("allowHttp"),
   authMethod: document.getElementById("authMethod"),
   apiUsername: document.getElementById("apiUsername"),
   apiKey: document.getElementById("apiKey"),
@@ -123,9 +121,6 @@ const resetDefaultTagSuggestions = attachTagAutocomplete({
     const { baseUrl, authMethod } = activeProfileCredentials();
     if (!isProfileConnected(profile) || profile.baseUrl !== baseUrl || profile.authMethod !== authMethod) {
       throw new Error("Save a connected profile to load tag suggestions, or enter tags manually.");
-    }
-    if (/^http:/i.test(baseUrl) && !fields.allowHttp.checked) {
-      throw new Error("Enable Allow HTTP to load tags from this site, or enter tags manually.");
     }
     if (!await chrome.permissions.contains({ origins: [getOriginPattern(baseUrl)] })) {
       throw new Error("Save the profile to grant browser access, or enter tags manually.");
@@ -204,7 +199,7 @@ async function loadDefaultCategories() {
     return;
   }
   if (!validateBaseUrlField()) {
-    defaultCategoryStatus.textContent = "Check the forum address and HTTP preference before loading categories.";
+    defaultCategoryStatus.textContent = "Check the HTTPS forum address before loading categories.";
     return;
   }
   if (profile.authMethod === AUTH_METHODS.USER_API && !profile.userApiKey) {
@@ -290,7 +285,7 @@ function refreshUserApiControls(disabled = false) {
 
   checkUserApiSupportButton.disabled = false;
   connectUserApiButton.disabled = false;
-  const isAuthorized = Boolean(fields.userApiKey.value.trim());
+  const isAuthorized = isValidForumUrl(fields.baseUrl.value) && Boolean(fields.userApiKey.value.trim());
   revokeUserApiButton.disabled = !isAuthorized;
   connectUserApiButton.textContent = isAuthorized
     ? "Authorize again"
@@ -343,6 +338,7 @@ function handleSettingsEdit(event) {
   if (!savedValues.has(event.target)) return;
   const error = errors[event.target.id];
   if (error) error.textContent = "";
+  if (event.target === fields.baseUrl && /^http:/i.test(fields.baseUrl.value)) validateBaseUrlField();
   if (headerStatus.textContent) setStatus("");
   updateSaveButtons();
 }
@@ -356,22 +352,14 @@ function clearErrors() {
 function validateBaseUrlField() {
   const baseUrl = fields.baseUrl.value.trim();
   if (!baseUrl) {
-    errors.baseUrl.textContent = "Base URL is required.";
+    errors.baseUrl.textContent = "Enter your forum’s HTTPS address.";
     return false;
   }
 
-  try {
-    const parsed = new URL(baseUrl);
-    if (!/^https?:\/\//i.test(baseUrl) || /[\\?#\s]/.test(baseUrl) ||
-        parsed.hostname.includes("*") || parsed.username || parsed.password) {
-      throw new Error("Invalid protocol");
-    }
-    if (parsed.protocol === "http:" && !fields.allowHttp?.checked) {
-      errors.baseUrl.textContent = "HTTP connections are disabled by default. Enable \"Allow HTTP connections (advanced)\" below to connect to a non-HTTPS instance.";
-      return false;
-    }
-  } catch {
-    errors.baseUrl.textContent = "Enter a valid URL (http or https).";
+  if (!isValidForumUrl(baseUrl)) {
+    errors.baseUrl.textContent = /^http:/i.test(baseUrl)
+      ? "HTTP forums are no longer supported. Enter your forum’s HTTPS address and reconnect."
+      : "Enter a valid HTTPS forum address, such as https://forum.example.com.";
     return false;
   }
 
@@ -380,9 +368,8 @@ function validateBaseUrlField() {
 
 // Convert a base URL into a Chrome host permission pattern.
 function getOriginPattern(baseUrl) {
-  const normalized = baseUrl.trim().replace(/\/+$/, "");
-  const parsed = new URL(normalized);
-  return `${parsed.protocol}//${parsed.hostname}/*`;
+  if (!isValidForumUrl(baseUrl)) throw new Error("Enter a valid HTTPS forum address.");
+  return `https://${new URL(baseUrl).hostname}/*`;
 }
 
 // Ensure the extension has permission to call the Discourse instance.
@@ -438,7 +425,9 @@ function renderProfiles() {
 
 // Apply the active profile into the form fields.
 function fillProfileForm(profile) {
+  clearErrors();
   fields.baseUrl.value = profile.baseUrl || "";
+  if (fields.baseUrl.value) validateBaseUrlField();
   formBaseUrl = fields.baseUrl.value;
   setAuthMethod(profile.authMethod || AUTH_METHODS.USER_API);
   fields.apiUsername.value = profile.apiUsername || "";
@@ -462,34 +451,6 @@ function fillProfileForm(profile) {
   refreshUserApiControls();
 }
 
-function refreshHttpWarning() {
-  if (!allowHttpToggle || !fields.allowHttp) {
-    return;
-  }
-  const baseUrl = fields.baseUrl.value.trim();
-  let isHttp = false;
-  try {
-    isHttp = new URL(baseUrl).protocol === "http:";
-  } catch {
-    // Not a valid URL yet; leave controls hidden.
-  }
-  if (isHttp) {
-    allowHttpToggle.classList.remove("hidden");
-  } else {
-    allowHttpToggle.classList.add("hidden");
-    if (httpWarning) {
-      httpWarning.classList.add("hidden");
-    }
-  }
-}
-
-function updateHttpWarningVisibility() {
-  if (!httpWarning || !fields.allowHttp) {
-    return;
-  }
-  httpWarning.classList.toggle("hidden", !fields.allowHttp.checked);
-}
-
 // Pull settings from storage and refresh the form UI.
 async function loadSettings() {
   const state = await getSettingsState();
@@ -498,13 +459,9 @@ async function loadSettings() {
   useFaviconForIcon = state.useFaviconForIcon;
   fields.theme.value = state.theme;
   applyTheme(state.theme);
-  if (fields.allowHttp) {
-    fields.allowHttp.checked = state.allowHttp || false;
-  }
   renderProfiles();
   fillProfileForm(state.activeProfile);
   fields.useFaviconForIcon.checked = useFaviconForIcon;
-  refreshHttpWarning();
   // Compare the populated form, including normalised topic IDs and templates.
   // Profile name edits have their own actions; client IDs are generated internally.
   for (const field of Object.values(fields)) {
@@ -607,7 +564,6 @@ async function handleSubmit(event) {
 
     await saveGlobalSettings({
       useFaviconForIcon: fields.useFaviconForIcon.checked,
-      allowHttp: fields.allowHttp?.checked || false,
       theme: fields.theme.value
     });
 
@@ -757,7 +713,8 @@ async function handleConnectUserApi() {
         publicKey: publicKeyPem
       });
       const authorizationUrl = deviceRequest.verification_uri_with_request || deviceRequest.verification_uri;
-      if (new URL(authorizationUrl).origin !== new URL(baseUrl).origin) {
+      const approval = new URL(authorizationUrl);
+      if (approval.protocol !== "https:" || approval.origin !== new URL(baseUrl).origin) {
         throw new Error("The authorization address does not match this forum. Check the forum address.");
       }
       setUserApiDeviceCode(deviceRequest.user_code);
@@ -947,7 +904,8 @@ async function handleRevokeUserApi() {
 function handleAuthMethodClick(event) {
   const authMethod = event.currentTarget.dataset.authMethod;
   setAuthMethod(authMethod);
-  clearErrors();
+  errors.apiUsername.textContent = "";
+  errors.apiKey.textContent = "";
   setUserApiStatus("");
   setStatus("");
   updateSaveButtons();
@@ -966,7 +924,7 @@ async function handleProfileChange(selectedId) {
   await loadSettings();
   await updateActionIconForProfile(
     profiles.find((profile) => profile.id === activeProfileId),
-    fields.useFaviconForIcon.checked, fields.allowHttp.checked
+    fields.useFaviconForIcon.checked
   );
   setStatus("");
 }
@@ -1040,7 +998,7 @@ async function handleDuplicateProfile() {
   try {
     const profile = await duplicateProfile(activeProfileId);
     await loadSettings();
-    await updateActionIconForProfile(profile, fields.useFaviconForIcon.checked, fields.allowHttp.checked);
+    await updateActionIconForProfile(profile, fields.useFaviconForIcon.checked);
     setStatus(`Profile duplicated as "${profile.name}".`);
   } catch (error) {
     setStatus(error.message || "The profile could not be duplicated.", true);
@@ -1065,7 +1023,7 @@ async function handleCreateProfile() {
     await loadSettings();
     await updateActionIconForProfile(
       profiles.find((profile) => profile.id === activeProfileId),
-      fields.useFaviconForIcon.checked, fields.allowHttp.checked
+      fields.useFaviconForIcon.checked
     );
     setStatus(`Profile "${name}" created.`);
   } catch (error) {
@@ -1100,7 +1058,7 @@ async function handleConfirmDeleteProfile() {
     await loadSettings();
     await updateActionIconForProfile(
       profiles.find((profile) => profile.id === activeProfileId),
-      fields.useFaviconForIcon.checked, fields.allowHttp.checked
+      fields.useFaviconForIcon.checked
     );
     setStatus("Profile deleted.");
   } catch (error) {
@@ -1159,7 +1117,6 @@ checkUserApiSupportButton.addEventListener("click", handleCheckUserApiSupport);
 connectUserApiButton.addEventListener("click", handleConnectUserApi);
 revokeUserApiButton.addEventListener("click", handleRevokeUserApi);
 fields.defaultCategoryId.addEventListener("pointerdown", loadDefaultCategories);
-fields.baseUrl.addEventListener("input", refreshHttpWarning);
 fields.baseUrl.addEventListener("input", () => {
   // A saved credential or topic number belongs to its original forum.
   // Change the form only. Reloading Settings still restores the saved profile.
@@ -1178,10 +1135,6 @@ fields.baseUrl.addEventListener("input", () => {
   setStatus("Forum address changed. Reconnect and choose a destination, or reload to keep the saved settings.");
 });
 fields.baseUrl.addEventListener("input", resetDefaultTagSuggestions);
-if (fields.allowHttp) {
-  fields.allowHttp.addEventListener("change", updateHttpWarningVisibility);
-  fields.allowHttp.addEventListener("change", resetDefaultTagSuggestions);
-}
 fields.theme.addEventListener("change", handleThemeChange);
 authTabButtons.forEach((button) => {
   button.addEventListener("click", handleAuthMethodClick);

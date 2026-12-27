@@ -2,11 +2,36 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import http from "node:http";
-import { publicEncrypt } from "node:crypto";
-import { readFileSync } from "node:fs";
+import https from "node:https";
+import { execFileSync } from "node:child_process";
+import { createHash, publicEncrypt, X509Certificate } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const longFixtureText = "Full-page fixture content gives Readability enough prose to retain the article body. ".repeat(12);
 const favicon = readFileSync(new URL("../../assets/images/clip-to-discourse-logo.png", import.meta.url));
+
+// One disposable certificate per test worker. Only the isolated browser
+// profile trusts this public key. No test key is checked in or packaged.
+function loopbackCertificate() {
+  const dir = mkdtempSync(join(tmpdir(), "clip-test-tls-"));
+  try {
+    const keyPath = join(dir, "key.pem");
+    const cert = execFileSync("openssl", [
+      "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+      "-nodes", "-keyout", keyPath, "-days", "1", "-subj", "/CN=127.0.0.1",
+      "-addext", "subjectAltName=IP:127.0.0.1"
+    ], { stdio: ["ignore", "pipe", "pipe"] });
+    return { cert, key: readFileSync(keyPath) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const tls = loopbackCertificate();
+const publicKey = new X509Certificate(tls.cert).publicKey.export({ type: "spki", format: "der" });
+export const mockForumSpki = createHash("sha256").update(publicKey).digest("base64");
 
 async function readJson(request) {
   const chunks = [];
@@ -44,7 +69,7 @@ export async function startMockDiscourse() {
     status: 200,
     body: { current_user: { username: "e2e-user" } }
   };
-  const server = http.createServer(async (request, response) => {
+  const server = https.createServer(tls, async (request, response) => {
     response.setHeader("Access-Control-Allow-Origin", "*");
     response.setHeader("Access-Control-Allow-Headers", "Api-Key, Api-Username, Content-Type, User-Api-Key, User-Api-Client-Id");
     response.setHeader("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS");
@@ -54,7 +79,7 @@ export async function startMockDiscourse() {
       return;
     }
 
-    const url = new URL(request.url, "http://127.0.0.1");
+    const url = new URL(request.url, "https://127.0.0.1");
     const body = await readJson(request);
     requests.push({
       method: request.method,
@@ -116,7 +141,7 @@ export async function startMockDiscourse() {
       devicePayload = publicEncrypt(body.public_key, Buffer.from(grant)).toString("base64");
       response.end(JSON.stringify({
         device_code: "fixture-device", user_code: "TEST-CODE", interval: 1,
-        verification_uri: `http://127.0.0.1:${server.address().port}/activate`
+        verification_uri: `https://127.0.0.1:${server.address().port}/activate`
       }));
       return;
     }
@@ -146,7 +171,7 @@ export async function startMockDiscourse() {
   await listen(server);
   const address = server.address();
   return {
-    baseUrl: `http://127.0.0.1:${address.port}`,
+    baseUrl: `https://127.0.0.1:${address.port}`,
     requests,
     resetRequests() {
       requests.length = 0;

@@ -19,14 +19,18 @@ When you invoke the extension, it reads the active page's address, title and, in
 
 You choose a Discourse address and grant browser access to its host. The extension contacts that forum to approve, check or revoke access, load categories, tags and topic titles, and optionally fetch a toolbar icon. These requests can happen without posting. Authentication uses your forum credentials, such as a User API key and client identifier or an API key and username. The extension never asks for your forum password. Sign in on the forum itself.
 
-Pressing **Clip** or using the direct posting shortcut sends your chosen content, source links, notes and destination information to the selected forum. New topics can include a title, tags and a separate featured URL. Check for private details, including tokens in URLs. The forum controls visibility, link previews, storage and deletion. Its own privacy policy applies. HTTPS is the default. Enabling HTTP can expose credentials and content in transit.
+Pressing **Clip** or using the direct posting shortcut sends your chosen content, source links, notes and destination information to the selected forum. New topics can include a title, tags and a separate featured URL. Check for private details, including tokens in URLs. The forum controls visibility, link previews, storage and deletion. Its own privacy policy applies.
+
+Forum connections require HTTPS in builds after v0.22.0. A saved HTTP profile stays disconnected until you [reconnect over HTTPS](help.md#my-forum-will-not-connect). You can still clip an HTTP page.
+
+If you use v0.22.0 or an earlier version with an advanced HTTP option, leave it off. HTTP can expose your clips and credentials in transit. Your browser may sync that old preference. Later builds ignore it.
 
 If you open the extension on a private message or email, it can read that correspondence as page content. The original conversation's access restrictions do not carry over to a new post. Check who can read the destination topic or category before posting.
 
 ## What stays in the browser
 
 - Local extension storage holds profiles, credentials, templates, clipping defaults and cached icons. These stay on this device. The extension adds no passphrase protection. Protect access to your browser profile.
-- Browser sync can carry the theme, toolbar icon preference and HTTP opt-in across devices.
+- Browser sync can carry the theme and toolbar icon preference across devices.
 - Browser session storage keeps up to five recent destination topic IDs and fingerprints of up to 50 clipped URLs for each connection. It uses a fingerprint of the profile and credentials to separate accounts. These records support recent topic suggestions and duplicate reminders. Copying adds no record.
 
 ## Review or remove your data

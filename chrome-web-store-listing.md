@@ -17,7 +17,7 @@ Highlight a paragraph on a web page and open Clip To Discourse. It picks up your
 
 Your browser converts the page to Markdown. When you post, your browser sends the clip directly to your chosen Discourse forum. There is no Clip To Discourse server. The extension sends no data to Koloki and includes no analytics.
 
-To post directly, connect your forum in Settings. Choose User API and approve access in Discourse. Your forum must allow User API keys and your account must have permission to post. If User API is unavailable, your administrator can provide a scoped, single-user API key.
+To post directly, enter your forum's HTTPS address in Settings. Choose User API and approve access in Discourse. Your forum must allow User API keys and your account must have permission to post. If User API is unavailable, your administrator can provide a scoped, single-user API key.
 
 For a new topic, choose a category, edit the title and add tags. You can feature the source link beside the title in categories that support it. For a reply, paste a topic link or pick a recent topic. Check the destination, then click Clip.
 

@@ -11,7 +11,7 @@ test("both Save buttons track edits and confirm a save without scrolling away", 
   extension, mockDiscourse, page
 }) => {
   const profile = connectedAdminProfile({ baseUrl: mockDiscourse.baseUrl });
-  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, allowHttp: true });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id });
   await page.setViewportSize({ width: 1280, height: 640 });
   await page.goto(extension.optionsUrl);
   const buttons = saveButtons(page);
@@ -64,7 +64,7 @@ test("both Save buttons track edits and confirm a save without scrolling away", 
 
 test("a failed save keeps edits available for retry from either button", async ({ extension, mockDiscourse, page }) => {
   const profile = connectedAdminProfile({ baseUrl: mockDiscourse.baseUrl });
-  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, allowHttp: true });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id });
   await page.goto(extension.optionsUrl);
   const buttons = saveButtons(page);
   await expect(page.locator("#apiUsername")).toHaveValue(profile.apiUsername);
@@ -143,8 +143,7 @@ test("creates, saves, switches, and persists distinct profiles with host access"
   const forumAId = await extension.getStorage().then((storage) => storage.activeProfileId);
 
   await page.getByRole("tab", { name: "Admin API Key" }).click();
-  await page.getByRole("textbox", { name: "Discourse BaseURL" }).fill(mockDiscourse.baseUrl);
-  await page.getByRole("checkbox", { name: "Allow HTTP connections (advanced)" }).check();
+  await page.getByRole("textbox", { name: "Forum address (HTTPS)" }).fill(mockDiscourse.baseUrl);
   await page.getByRole("textbox", { name: "Discourse API Username" }).fill("e2e-user-a");
   await page.getByRole("textbox", { name: /Discourse API Key/ }).fill("e2e-not-a-secret-a");
   await saveButtons(page).first().click();
@@ -159,7 +158,7 @@ test("creates, saves, switches, and persists distinct profiles with host access"
   expect(forumBId).not.toBe(forumAId);
 
   await page.getByRole("tab", { name: "Admin API Key" }).click();
-  await page.getByRole("textbox", { name: "Discourse BaseURL" }).fill(mockDiscourse.alternate.baseUrl);
+  await page.getByRole("textbox", { name: "Forum address (HTTPS)" }).fill(mockDiscourse.alternate.baseUrl);
   await page.getByRole("textbox", { name: "Discourse API Username" }).fill("e2e-user-b");
   await page.getByRole("textbox", { name: /Discourse API Key/ }).fill("e2e-not-a-secret-b");
   await page.getByRole("combobox", { name: "Default Clip Style" }).selectOption("full_text");
@@ -173,7 +172,7 @@ test("creates, saves, switches, and persists distinct profiles with host access"
   await expect(page.getByRole("status").last()).toContainText("Settings saved");
 
   await page.getByRole("option", { name: "Forum A" }).click();
-  await expect(page.getByRole("textbox", { name: "Discourse BaseURL" })).toHaveValue(mockDiscourse.baseUrl);
+  await expect(page.getByRole("textbox", { name: "Forum address (HTTPS)" })).toHaveValue(mockDiscourse.baseUrl);
   await expect.poll(async () => {
     const storage = await extension.getStorage();
     return storage.activeProfileId;
@@ -183,7 +182,7 @@ test("creates, saves, switches, and persists distinct profiles with host access"
   await expect(page.getByRole("textbox", { name: /Discourse API Key/ })).toHaveValue("e2e-not-a-secret-a");
 
   await page.getByRole("option", { name: "Forum B" }).click();
-  await expect(page.getByRole("textbox", { name: "Discourse BaseURL" })).toHaveValue(mockDiscourse.alternate.baseUrl);
+  await expect(page.getByRole("textbox", { name: "Forum address (HTTPS)" })).toHaveValue(mockDiscourse.alternate.baseUrl);
   await expect(page.getByRole("combobox", { name: "Default Clip Style" })).toHaveValue("full_text");
   await expect(page.getByRole("combobox", { name: "Default Destination" })).toHaveValue("append_topic");
   await expect(page.getByLabel("Default topic link or ID")).toHaveValue("345");
@@ -217,8 +216,7 @@ test("renames, duplicates, and confirms deletion of profiles", async ({ extensio
   await extension.setStorage({
     profiles: [profile],
     activeProfileId: profile.id,
-    useFaviconForIcon: false,
-    allowHttp: true
+    useFaviconForIcon: false
   });
   await page.goto(extension.optionsUrl);
 
@@ -250,10 +248,52 @@ test("renames, duplicates, and confirms deletion of profiles", async ({ extensio
   expect(storage.profiles[0].name).toBe("Research archive");
 });
 
-test("connects a fresh profile with User API device approval", async ({ context, extension, mockDiscourse, page }) => {
-  await extension.setStorage({ allowHttp: true });
+test("an old HTTP profile stays disconnected until the user reconnects over HTTPS", async ({
+  extension, mockDiscourse, page, fixtureSite
+}) => {
+  const profile = connectedAdminProfile({
+    baseUrl: mockDiscourse.baseUrl.replace("https:", "http:"),
+    overrides: { authMethod: "user_api", userApiKey: "old-test-key", userApiClientId: "old-client" }
+  });
+  await extension.serviceWorker.evaluate(() => chrome.storage.sync.set({ allowHttp: true }));
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, useFaviconForIcon: true });
+  await page.goto(fixtureSite.url);
+  const popup = await extension.triggerAction(page);
+  await expect(popup.getByRole("link", { name: /Reconnect this forum over HTTPS/ })).toBeVisible();
+  await expect(popup.getByRole("button", { name: "Clip", exact: true })).toBeHidden();
+  await popup.bringToFront();
+  await popup.getByRole("button", { name: "Copy Markdown" }).click();
+  await expect(popup.locator("#status")).toContainText("Markdown copied");
+  await popup.close();
+
   await page.goto(extension.optionsUrl);
-  await page.getByLabel("Discourse BaseURL").fill(mockDiscourse.baseUrl);
+  const address = page.getByLabel("Forum address (HTTPS)");
+  await expect(address).toHaveValue(profile.baseUrl);
+  await expect(address).toHaveAccessibleDescription(/HTTPS address and reconnect/);
+  await expect(page.getByRole("button", { name: "Revoke authorization" })).toBeDisabled();
+  await expect(page.locator("#allowHttp")).toHaveCount(0);
+  await page.getByRole("button", { name: "Authorize Clip To Discourse" }).click();
+  await expect(page.locator("#status")).toContainText("Fix the highlighted fields");
+  await page.locator("#defaultTags").fill("unsaved");
+  await saveButtons(page).first().click();
+  await expect(page.locator("#headerStatus")).toContainText("Fix the highlighted fields");
+  expect((await extension.getStorage()).profiles[0]).toMatchObject({ baseUrl: profile.baseUrl, userApiKey: profile.userApiKey });
+  await address.fill(mockDiscourse.baseUrl);
+  await expect(page.locator("#baseUrlError")).toBeEmpty();
+  for (const id of ["apiKey", "userApiKey", "userApiClientId", "defaultCategoryId"]) {
+    await expect(page.locator(`#${id}`)).toHaveValue("");
+  }
+  expect(mockDiscourse.requests).toHaveLength(0);
+  await saveButtons(page).last().click();
+  await expect(page.locator("#status")).toContainText("Settings saved");
+  expect((await extension.getStorage()).profiles[0]).toMatchObject({
+    baseUrl: mockDiscourse.baseUrl, userApiKey: "", apiKey: ""
+  });
+});
+
+test("connects a fresh profile with User API device approval", async ({ context, extension, mockDiscourse, page }) => {
+  await page.goto(extension.optionsUrl);
+  await page.getByLabel("Forum address (HTTPS)").fill(mockDiscourse.baseUrl);
   await page.locator("#defaultTags").fill("unsaved");
   const activation = context.waitForEvent("page");
   await page.getByRole("button", { name: "Authorize Clip To Discourse" }).click();
@@ -293,8 +333,7 @@ test("loads visible categories and tests the configured connection", async ({
   await extension.setStorage({
     profiles: [profile],
     activeProfileId: profile.id,
-    useFaviconForIcon: false,
-    allowHttp: true
+    useFaviconForIcon: false
   });
 
   await page.goto(extension.optionsUrl);
@@ -311,7 +350,7 @@ test("loads visible categories and tests the configured connection", async ({
 
 test("suggests default tags only for the saved connection", async ({ extension, mockDiscourse, page }) => {
   const profile = connectedAdminProfile({ baseUrl: mockDiscourse.baseUrl });
-  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, allowHttp: true });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id });
   await page.goto(extension.optionsUrl);
 
   const baseUrl = page.locator("#baseUrl");
@@ -334,7 +373,7 @@ test("changing forum clears credentials and destinations in the form only", asyn
   const profile = connectedAdminProfile({
     baseUrl: mockDiscourse.baseUrl, overrides: { defaultTopicId: "345", userApiKey: "test-only", defaultTags: "private" }
   });
-  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, allowHttp: true });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id });
   await page.goto(extension.optionsUrl);
   await expect(page.locator("#apiKey")).toHaveValue(profile.apiKey);
   await page.locator("#baseUrl").fill(mockDiscourse.alternate.baseUrl);
@@ -362,8 +401,7 @@ test("shows an actionable error when Discourse rejects the connection test", asy
   await extension.setStorage({
     profiles: [profile],
     activeProfileId: profile.id,
-    useFaviconForIcon: false,
-    allowHttp: true
+    useFaviconForIcon: false
   });
 
   await page.goto(extension.optionsUrl);
@@ -381,8 +419,7 @@ test("caches the destination favicon when the toolbar setting is enabled", async
   await extension.setStorage({
     profiles: [profile],
     activeProfileId: profile.id,
-    useFaviconForIcon: false,
-    allowHttp: true
+    useFaviconForIcon: false
   });
 
   await page.goto(extension.optionsUrl);

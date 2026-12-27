@@ -94,6 +94,19 @@ function buildPayload({ destination, title, categoryId, topicId, raw, tags, feat
   throw new Error("Unsupported destination mode.");
 }
 
+// shared/forum-url.js
+function isValidForumUrl(value) {
+  if (typeof value !== "string" || !/^https:\/\/[^/]/i.test(value) || /[\\?#\s]/.test(value)) {
+    return false;
+  }
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.hostname.includes("*") && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 // shared/theme.js
 function normalizeTheme(value) {
   return Object.values(THEMES).includes(value) ? value : THEMES.SYSTEM;
@@ -271,11 +284,10 @@ var DEFAULT_PROFILE = {
 };
 var DEFAULT_GLOBAL_SETTINGS = {
   useFaviconForIcon: false,
-  allowHttp: false,
   theme: THEMES.SYSTEM
 };
 function isProfileConnected(profile) {
-  if (!profile?.baseUrl) {
+  if (!isValidForumUrl(profile?.baseUrl)) {
     return false;
   }
   if (profile.authMethod === AUTH_METHODS.USER_API) {
@@ -358,21 +370,20 @@ async function readState() {
   const localData = await chrome.storage.local.get(null);
   const syncData = await chrome.storage.sync.get(null);
   const useFaviconForIcon = typeof syncData.useFaviconForIcon === "boolean" ? syncData.useFaviconForIcon : DEFAULT_GLOBAL_SETTINGS.useFaviconForIcon;
-  const allowHttp = typeof syncData.allowHttp === "boolean" ? syncData.allowHttp : DEFAULT_GLOBAL_SETTINGS.allowHttp;
   const theme = normalizeTheme(syncData.theme);
   if (Array.isArray(localData.profiles) && localData.profiles.length > 0) {
     const profiles = localData.profiles.map(normalizeProfile);
     const authMethodsChanged = profiles.some((profile, index) => profile.authMethod !== localData.profiles[index].authMethod);
     const activeProfileId = profiles.some((profile) => profile.id === localData.activeProfileId) ? localData.activeProfileId : profiles[0].id;
     const needsRepair = activeProfileId !== localData.activeProfileId || syncData.useFaviconForIcon === void 0 || syncData.theme !== theme || authMethodsChanged;
-    return { source: "local", syncData, profiles, activeProfileId, useFaviconForIcon, allowHttp, theme, needsRepair };
+    return { source: "local", syncData, profiles, activeProfileId, useFaviconForIcon, theme, needsRepair };
   }
   if (Array.isArray(syncData.profiles) && syncData.profiles.length > 0) {
     const profiles = syncData.profiles.map(normalizeProfile);
     const activeProfileId = profiles.some((profile) => profile.id === syncData.activeProfileId) ? syncData.activeProfileId : profiles[0].id;
-    return { source: "sync-migrate", syncData, profiles, activeProfileId, useFaviconForIcon, allowHttp, theme, needsRepair: true };
+    return { source: "sync-migrate", syncData, profiles, activeProfileId, useFaviconForIcon, theme, needsRepair: true };
   }
-  return { source: "legacy-migrate", syncData, profiles: null, activeProfileId: "", useFaviconForIcon, allowHttp, theme, needsRepair: true };
+  return { source: "legacy-migrate", syncData, profiles: null, activeProfileId: "", useFaviconForIcon, theme, needsRepair: true };
 }
 function getGlobalSettingsRepairs(syncData, useFaviconForIcon, theme) {
   const updates = {};
@@ -386,7 +397,7 @@ function getGlobalSettingsRepairs(syncData, useFaviconForIcon, theme) {
 }
 async function loadStateLocked() {
   const state = await readState();
-  const { useFaviconForIcon, allowHttp, theme } = state;
+  const { useFaviconForIcon, theme } = state;
   if (state.source === "local") {
     if (state.needsRepair) {
       await chrome.storage.local.set({
@@ -398,7 +409,7 @@ async function loadStateLocked() {
         await chrome.storage.sync.set(globalRepairs2);
       }
     }
-    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon, allowHttp, theme };
+    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon, theme };
   }
   if (state.source === "sync-migrate") {
     await chrome.storage.local.set({
@@ -410,7 +421,7 @@ async function loadStateLocked() {
     if (Object.keys(globalRepairs2).length > 0) {
       await chrome.storage.sync.set(globalRepairs2);
     }
-    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon, allowHttp, theme };
+    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon, theme };
   }
   const legacyProfile = createProfile({
     name: "Default",
@@ -431,12 +442,12 @@ async function loadStateLocked() {
   if (Object.keys(globalRepairs).length > 0) {
     await chrome.storage.sync.set(globalRepairs);
   }
-  return { profiles, activeProfileId, useFaviconForIcon, allowHttp, theme };
+  return { profiles, activeProfileId, useFaviconForIcon, theme };
 }
 async function loadState() {
   const state = await readState();
   if (state.profiles && !state.needsRepair) {
-    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon: state.useFaviconForIcon, allowHttp: state.allowHttp, theme: state.theme };
+    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon: state.useFaviconForIcon, theme: state.theme };
   }
   return withProfilesLock(loadStateLocked);
 }
@@ -452,9 +463,6 @@ async function saveGlobalSettings(partial) {
   const updates = {};
   if (typeof partial.useFaviconForIcon === "boolean") {
     updates.useFaviconForIcon = partial.useFaviconForIcon;
-  }
-  if (typeof partial.allowHttp === "boolean") {
-    updates.allowHttp = partial.allowHttp;
   }
   if (typeof partial.theme === "string") {
     updates.theme = normalizeTheme(partial.theme);
@@ -593,11 +601,16 @@ function topicIdFromInput(value, baseUrl) {
 }
 
 // shared/discourse.js
+function forumRequest(baseUrl, path, options) {
+  if (!isValidForumUrl(baseUrl)) {
+    throw new Error("Enter a valid HTTPS forum address in Settings and reconnect.");
+  }
+  return fetch(`${baseUrl}${path}`, { ...options, redirect: "error" });
+}
 async function getTopicTitle(profile, topicId, signal) {
   const id = positiveId(topicId, "Topic ID");
-  const response = await fetch(`${profile.baseUrl}/t/${id}.json`, {
+  const response = await forumRequest(profile.baseUrl, `/t/${id}.json`, {
     headers: buildAuthHeaders(profile),
-    redirect: "error",
     signal
   });
   if (!response.ok) return "";
@@ -681,9 +694,8 @@ async function createPost({
   userApiClientId,
   payload
 }) {
-  const response = await fetch(`${baseUrl}/posts.json`, {
+  const response = await forumRequest(baseUrl, "/posts.json", {
     method: "POST",
-    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -708,9 +720,8 @@ async function testConnection({
   userApiKey,
   userApiClientId
 }) {
-  const response = await fetch(`${baseUrl}/session/current.json`, {
+  const response = await forumRequest(baseUrl, "/session/current.json", {
     method: "GET",
-    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -737,9 +748,8 @@ async function listCategories({
   userApiKey,
   userApiClientId
 }) {
-  const response = await fetch(`${baseUrl}/site.json`, {
+  const response = await forumRequest(baseUrl, "/site.json", {
     method: "GET",
-    redirect: "error",
     headers: {
       "Accept": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -771,9 +781,8 @@ async function listTags({
   userApiClientId,
   signal
 }) {
-  const response = await fetch(`${baseUrl}/tags.json`, {
+  const response = await forumRequest(baseUrl, "/tags.json", {
     method: "GET",
-    redirect: "error",
     signal,
     headers: {
       "Accept": "application/json",
@@ -810,9 +819,9 @@ async function listTags({
 async function checkUserApiVersion({ baseUrl }) {
   let response;
   try {
-    response = await fetch(`${baseUrl}/user-api-key/new`, { method: "HEAD", redirect: "error" });
+    response = await forumRequest(baseUrl, "/user-api-key/new", { method: "HEAD" });
   } catch (error) {
-    throw new Error(`Could not reach ${baseUrl}: ${error.message}`, { cause: error });
+    throw new Error(`Could not reach the forum: ${error.message}`, { cause: error });
   }
   if (response.status === 404) {
     throw new Error(
@@ -837,9 +846,8 @@ async function createUserApiDeviceRequest({
   publicKey,
   expiresInSeconds
 }) {
-  const response = await fetch(`${baseUrl}/user-api-key/device.json`, {
+  const response = await forumRequest(baseUrl, "/user-api-key/device.json", {
     method: "POST",
-    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       application_name: applicationName,
@@ -862,9 +870,8 @@ async function createUserApiDeviceRequest({
   return data;
 }
 async function pollUserApiDeviceRequest({ baseUrl, deviceCode }) {
-  const response = await fetch(`${baseUrl}/user-api-key/device/poll.json`, {
+  const response = await forumRequest(baseUrl, "/user-api-key/device/poll.json", {
     method: "POST",
-    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ device_code: deviceCode })
   });
@@ -889,9 +896,8 @@ async function revokeUserApiKey({ baseUrl, userApiKey, userApiClientId }) {
   if (userApiClientId) {
     headers["User-Api-Client-Id"] = userApiClientId;
   }
-  const response = await fetch(`${baseUrl}/user-api-key/revoke`, {
+  const response = await forumRequest(baseUrl, "/user-api-key/revoke", {
     method: "POST",
-    redirect: "error",
     headers
   });
   if (!response.ok) {
@@ -981,7 +987,7 @@ async function fetchFaviconBlob(baseUrl) {
     if (!hrefMatch) return null;
     const href = hrefMatch[1];
     const iconUrl = new URL(href, `${normalized}/`);
-    if (iconUrl.origin !== new URL(normalized).origin) return null;
+    if (iconUrl.protocol !== "https:" || iconUrl.origin !== new URL(normalized).origin) return null;
     const iconResponse = await fetch(iconUrl, { redirect: "error" });
     if (!iconResponse.ok) return null;
     if (!isDecodableImageType(iconResponse.headers.get("content-type"))) return null;
@@ -1002,18 +1008,18 @@ async function blobToDataUrl(blob) {
   const mimeType = blob.type || "image/png";
   return `data:${mimeType};base64,${base64}`;
 }
-async function updateActionIconForProfile(profile, useFavicon, allowHttp = false) {
+async function updateActionIconForProfile(profile, useFavicon) {
   if (!isProfileConnected(profile)) {
     await restoreDefaultIcon();
     await chrome.action.setTitle({ title: "Clip To Discourse - copy Markdown or connect a forum" });
     return;
   }
   await chrome.action.setTitle({ title: "Clip To Discourse" });
-  if (!useFavicon || /^http:/i.test(profile.baseUrl) && !allowHttp) {
+  if (!useFavicon) {
     return restoreDefaultIcon();
   }
   const cachedDataUrl = await getCachedDataUrl(profile);
-  if (cachedDataUrl) {
+  if (typeof cachedDataUrl === "string" && cachedDataUrl.startsWith("data:image/")) {
     try {
       const imageData2 = await dataUrlToImageDataMap(cachedDataUrl);
       await chrome.action.setIcon({ imageData: imageData2 });
@@ -1047,6 +1053,7 @@ export {
   fallbackTitle,
   applyTitleTemplate,
   buildMarkdown,
+  isValidForumUrl,
   withStorageLock,
   applyTheme,
   isProfileConnected,

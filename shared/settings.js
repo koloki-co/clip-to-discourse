@@ -7,6 +7,18 @@ import { isValidForumUrl } from "./forum-url.js";
 import { withStorageLock } from "./storage-lock.js";
 import { normalizeTheme } from "./theme.js";
 
+// These credentials and destinations belong to one forum. Reset the same
+// fields in the Settings form and in storage when the forum changes.
+export const EMPTY_FORUM_FIELDS = {
+  apiUsername: "",
+  apiKey: "",
+  userApiKey: "",
+  userApiClientId: "",
+  defaultCategoryId: "",
+  defaultTopicId: "",
+  defaultTags: ""
+};
+
 /**
  * Default per-profile settings, used both as the normalization baseline for
  * every stored profile (see `normalizeProfile`) and as the canonical shape
@@ -18,20 +30,15 @@ export const DEFAULT_PROFILE = {
   name: "Default",
   baseUrl: "",
   authMethod: AUTH_METHODS.USER_API,
-  apiUsername: "",
-  apiKey: "",
-  userApiKey: "",
-  userApiClientId: "",
+  ...EMPTY_FORUM_FIELDS,
   defaultClipStyle: CLIP_STYLES.TITLE_URL,
   defaultDestination: DESTINATIONS.NEW_TOPIC,
-  defaultCategoryId: "",
-  defaultTopicId: "",
-  defaultTags: "",
   titleTemplate: "Clip: {{title}}",
-  titleUrlTemplate: DEFAULT_CLIP_TEMPLATES.titleUrl,
-  excerptTemplate: DEFAULT_CLIP_TEMPLATES.excerpt,
-  fullTextTemplate: DEFAULT_CLIP_TEMPLATES.fullText,
-  textSelectionTemplate: DEFAULT_CLIP_TEMPLATES.textSelection
+  // Defaults must survive the same trimming as stored templates on re-read.
+  titleUrlTemplate: DEFAULT_CLIP_TEMPLATES.titleUrl.trim(),
+  excerptTemplate: DEFAULT_CLIP_TEMPLATES.excerpt.trim(),
+  fullTextTemplate: DEFAULT_CLIP_TEMPLATES.fullText.trim(),
+  textSelectionTemplate: DEFAULT_CLIP_TEMPLATES.textSelection.trim()
 };
 
 export const DEFAULT_GLOBAL_SETTINGS = {
@@ -339,29 +346,30 @@ async function withoutProfileIcon(profileId) {
 }
 
 // Write a merged profile update. Must be called under the lock.
-async function writeProfileUpdate(state, profileId, partial) {
-  const changedForum = Object.hasOwn(partial, "baseUrl") &&
-    normalizeBaseUrl(partial.baseUrl) !== state.profiles.find(({ id }) => id === profileId).baseUrl;
-  const updatedProfiles = state.profiles.map((profile) => {
-    if (profile.id !== profileId) {
-      return profile;
-    }
-    // Authorising or revoking can save a partial profile. Never inherit
-    // credentials or posting defaults from a different forum in storage.
-    return normalizeProfile({
-      ...profile,
-      ...(changedForum ? {
-        apiUsername: "", apiKey: "", userApiKey: "", userApiClientId: "",
-        defaultCategoryId: "", defaultTopicId: "", defaultTags: ""
-      } : {}),
-      ...partial,
-      id: profile.id
-    });
+async function writeProfileUpdate(state, profileId, partial, expected) {
+  const index = state.profiles.findIndex(({ id }) => id === profileId);
+  if (index === -1) throw new Error("Profile no longer exists.");
+  const current = state.profiles[index];
+  // A second Settings tab may have changed the forum or revoked its key.
+  // Compare the original profile under the same lock as the write.
+  if (expected && Object.keys(DEFAULT_PROFILE).some(key => current[key] !== expected[key])) {
+    throw new Error("This profile changed in another tab. Reload Settings before saving.");
+  }
+  const changedForum = Object.hasOwn(partial, "baseUrl") && normalizeBaseUrl(partial.baseUrl) !== current.baseUrl;
+
+  // Authorising or revoking can save a partial profile. Never inherit
+  // credentials or posting defaults from a different forum in storage.
+  const saved = normalizeProfile({
+    ...current,
+    ...(changedForum ? EMPTY_FORUM_FIELDS : {}),
+    ...partial,
+    id: profileId
   });
 
-  const updates = { profiles: updatedProfiles };
+  const updates = { profiles: state.profiles.with(index, saved) };
   if (changedForum) updates.faviconCache = await withoutProfileIcon(profileId);
   await chrome.storage.local.set(updates);
+  return saved;
 }
 
 /**
@@ -385,16 +393,14 @@ export async function saveActiveProfile(partial) {
  * changed meanwhile.
  * @param {string} profileId - Must match an existing profile's `id`.
  * @param {object} partial - Fields to merge; passed through {@link DEFAULT_PROFILE}-shaped normalization.
- * @returns {Promise<void>}
- * @throws {Error} If no profile with `profileId` exists (e.g. it was deleted concurrently).
+ * @param {object} [expected] - Original normalised profile, to reject stale form submissions.
+ * @returns {Promise<object>} The normalised profile written under the storage lock.
+ * @throws {Error} If the profile was deleted or no longer matches `expected`.
  */
-export async function saveProfile(profileId, partial) {
-  await withProfilesLock(async () => {
+export async function saveProfile(profileId, partial, expected) {
+  return withProfilesLock(async () => {
     const state = await loadStateLocked();
-    if (!state.profiles.some((profile) => profile.id === profileId)) {
-      throw new Error("Profile no longer exists.");
-    }
-    await writeProfileUpdate(state, profileId, partial);
+    return writeProfileUpdate(state, profileId, partial, expected);
   });
 }
 

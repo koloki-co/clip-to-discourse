@@ -7,6 +7,18 @@ function saveButtons(page) {
   return page.getByRole("button", { name: "Save Settings", exact: true });
 }
 
+async function openDeviceApproval(page) {
+  const activation = page.context().waitForEvent("page");
+  await page.getByRole("button", { name: "Authorize Clip To Discourse" }).click();
+  return activation;
+}
+
+async function revokeAuthorization(page) {
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Revoke authorization" }).click();
+  await expect(page.locator("#status")).toContainText("authorization revoked");
+}
+
 test("both Save buttons track edits and confirm a save without scrolling away", async ({
   extension, mockDiscourse, page
 }) => {
@@ -87,6 +99,46 @@ test("a failed save keeps edits available for retry from either button", async (
   expect((await extension.getStorage()).profiles[0].apiUsername).toBe("retry-user");
   await expect(buttons.first()).toBeDisabled();
   await expect(buttons.last()).toBeDisabled();
+});
+
+test("a global preference can be saved without setting up a forum", async ({ extension, page }) => {
+  await page.goto(extension.optionsUrl);
+  await expect(page.getByRole("option", { name: "Default", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.locator("#useFaviconForIcon").check();
+  await saveButtons(page).first().click();
+  await expect(page.locator("#headerStatus")).toHaveText("Settings saved.");
+  await expect(saveButtons(page).last()).toBeDisabled();
+  expect((await extension.getStorage()).useFaviconForIcon).toBe(true);
+});
+
+test("a sync failure leaves only the unsaved preference to retry", async ({ extension, mockDiscourse, page }) => {
+  const profile = connectedAdminProfile({ baseUrl: mockDiscourse.baseUrl });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id });
+  await page.goto(extension.optionsUrl);
+  await expect(page.locator("#baseUrl")).toHaveValue(profile.baseUrl);
+  await page.locator("#defaultTags").fill("books");
+  await page.locator("#useFaviconForIcon").check();
+  await page.evaluate(() => {
+    const original = chrome.storage.sync.set;
+    chrome.storage.sync.set = async () => {
+      chrome.storage.sync.set = original;
+      throw new Error("Sync unavailable.");
+    };
+  });
+  await saveButtons(page).first().click();
+  await expect(page.locator("#status")).toContainText("Sync unavailable.");
+  expect((await extension.getStorage()).profiles[0].defaultTags).toBe("books");
+  await page.locator("#useFaviconForIcon").uncheck();
+  await expect(saveButtons(page).last()).toBeDisabled();
+
+  // Retrying a preference must not overwrite a change made in another tab.
+  await extension.setStorage({ profiles: [{ ...profile, defaultTags: "music" }], theme: "dark" });
+  await page.locator("#useFaviconForIcon").check();
+  await saveButtons(page).last().click();
+  await expect(page.locator("#status")).toHaveText("Settings saved.");
+  expect(await extension.getStorage()).toMatchObject({
+    profiles: [{ defaultTags: "music" }], theme: "dark", useFaviconForIcon: true
+  });
 });
 
 test("only unsaved settings enable Save, including changes to authentication tabs", async ({ extension, page }) => {
@@ -291,17 +343,15 @@ test("an old HTTP profile stays disconnected until the user reconnects over HTTP
   });
 });
 
-test("connects a fresh profile with User API device approval", async ({ context, extension, mockDiscourse, page }) => {
+test("connects a fresh profile with User API device approval", async ({ extension, mockDiscourse, page }) => {
   await page.goto(extension.optionsUrl);
   await page.getByLabel("Forum address (HTTPS)").fill(mockDiscourse.baseUrl);
   await page.locator("#defaultTags").fill("unsaved");
-  const activation = context.waitForEvent("page");
-  await page.getByRole("button", { name: "Authorize Clip To Discourse" }).click();
+  const forum = await openDeviceApproval(page);
   await expect(page.locator("#userApiDeviceCode")).toHaveText("TEST-CODE");
   await expect(saveButtons(page).first()).toBeDisabled();
   await expect(saveButtons(page).last()).toBeDisabled();
   expect((await extension.getStorage()).profiles[0].userApiKey).toBeFalsy();
-  const forum = await activation;
   await expect(forum).toHaveURL(`${mockDiscourse.baseUrl}/activate`);
   await forum.getByRole("button", { name: "Approve test device" }).click();
   await expect(page.locator("#userApiStatus")).toContainText("Connected as @e2e-user");
@@ -316,11 +366,91 @@ test("connects a fresh profile with User API device approval", async ({ context,
   expect(verified.headers["user-api-key"]).toBe(profile.userApiKey);
   expect(verified.headers["user-api-client-id"]).toBe(profile.userApiClientId);
 
-  page.once("dialog", dialog => dialog.accept());
-  await page.getByRole("button", { name: "Revoke authorization" }).click();
-  await expect(page.locator("#status")).toContainText("authorization revoked");
+  await revokeAuthorization(page);
   await expect(saveButtons(page).first()).toBeDisabled();
   await expect(saveButtons(page).last()).toBeDisabled();
+  expect((await extension.getStorage()).profiles[0].userApiKey).toBe("");
+});
+
+test("reconnecting an HTTP profile clears the old admin key and leaves no pending edits", async ({
+  extension, mockDiscourse, page
+}) => {
+  const profile = connectedAdminProfile({ baseUrl: "http://forum.example" });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id });
+  await page.goto(extension.optionsUrl);
+  await expect(page.locator("#baseUrl")).toHaveValue(profile.baseUrl);
+  await page.locator("#baseUrl").fill(mockDiscourse.baseUrl);
+  await page.getByRole("tab", { name: /User API/ }).click();
+  const forum = await openDeviceApproval(page);
+  await forum.getByRole("button", { name: "Approve test device" }).click();
+  await expect(page.locator("#status")).toContainText("credential is saved");
+  expect((await extension.getStorage()).profiles[0]).toMatchObject({
+    baseUrl: mockDiscourse.baseUrl, apiUsername: "", apiKey: "", userApiKey: "test-only-user-key"
+  });
+  await expect(saveButtons(page).first()).toBeDisabled();
+  await expect(saveButtons(page).last()).toBeDisabled();
+});
+
+test("device approval keeps pending edits on the original profile if the popup switches forums", async ({
+  extension, mockDiscourse, page
+}) => {
+  const original = connectedAdminProfile({ baseUrl: mockDiscourse.baseUrl });
+  const other = connectedAdminProfile({ id: "other", name: "Other", baseUrl: mockDiscourse.alternate.baseUrl });
+  await extension.setStorage({ profiles: [original, other], activeProfileId: original.id });
+  await page.goto(extension.optionsUrl);
+  await expect(page.locator("#apiUsername")).toHaveValue(original.apiUsername);
+  await page.locator("#apiUsername").fill("pending-admin");
+  await page.getByRole("tab", { name: /User API/ }).click();
+  await page.locator("#defaultTags").fill("pending");
+  await page.getByRole("button", { name: "New Profile" }).click();
+  const forum = await openDeviceApproval(page);
+  await expect(page.getByRole("button", { name: "Create Profile" })).toBeDisabled();
+  await extension.setStorage({ activeProfileId: other.id });
+  await forum.getByRole("button", { name: "Approve test device" }).click();
+  await expect(page.locator("#status")).toContainText("credential is saved");
+  const state = await extension.getStorage();
+  expect(state.activeProfileId).toBe(other.id);
+  expect(state.profiles[0]).toMatchObject({
+    apiUsername: original.apiUsername, userApiKey: "test-only-user-key", defaultTags: ""
+  });
+  expect(state.profiles[1].userApiKey).toBe("");
+  await expect(page.locator("#baseUrl")).toHaveValue(original.baseUrl);
+  await expect(page.locator("#defaultTags")).toHaveValue("pending");
+  await expect(page.locator("#apiUsername")).toHaveValue("pending-admin");
+  await expect(saveButtons(page).first()).toBeEnabled();
+});
+
+test("revoking User API access never enables a stored admin key", async ({ extension, mockDiscourse, page }) => {
+  const profile = connectedAdminProfile({
+    baseUrl: mockDiscourse.baseUrl, overrides: { authMethod: "user_api", userApiKey: "test-only-user-key" }
+  });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id });
+  await page.goto(extension.optionsUrl);
+  await revokeAuthorization(page);
+  expect((await extension.getStorage()).profiles[0]).toMatchObject({
+    authMethod: "user_api", userApiKey: "", apiKey: profile.apiKey
+  });
+  await expect(page.locator("#userApiConnectionState")).toHaveText("Not authorized");
+  await expect(saveButtons(page).first()).toBeDisabled();
+});
+
+test("a stale Settings tab cannot restore a revoked key by saving defaults", async ({ context, extension, mockDiscourse, page }) => {
+  const profile = connectedAdminProfile({
+    baseUrl: mockDiscourse.baseUrl, overrides: { authMethod: "user_api", userApiKey: "test-only-user-key" }
+  });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id });
+  await page.goto(extension.optionsUrl);
+  await expect(page.locator("#userApiConnectionState")).toHaveText("Authorized");
+  await page.locator("#defaultTags").fill("books");
+
+  const otherTab = await context.newPage();
+  await otherTab.goto(extension.optionsUrl);
+  await revokeAuthorization(otherTab);
+  await otherTab.close();
+
+  await saveButtons(page).first().click();
+  await expect(page.locator("#headerStatus")).toContainText("Reload Settings");
+  await expect(page.locator("#defaultTags")).toHaveValue("books");
   expect((await extension.getStorage()).profiles[0].userApiKey).toBe("");
 });
 

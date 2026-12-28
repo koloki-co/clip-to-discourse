@@ -89,7 +89,11 @@ Accessible via:
 or
 - Popup → “Settings” link/button
 
-The header and bottom of the form each have a **Save Settings** button. Both submit the same form. Disable both while saving or when the form matches the saved settings. Show **Settings saved.** beside both buttons on success and announce it once. Keep unsaved edits available after a failed save. Changing the theme saves it immediately.
+The header and bottom of the form each have a **Save Settings** button. Both submit the same form. Disable both while saving or when the form matches the saved settings. Show **Settings saved.** beside both buttons on success and announce it once. Changing the theme saves it immediately.
+
+Save global preferences independently of the forum profile. A preference change alone must work without a forum or a site permission prompt. If one storage write fails, keep only the outstanding edits pending for retry.
+
+User API approval and revocation apply to the profile that started the operation, even if the popup switches to another profile. Keep other edits pending. Revoking a User API key must leave the profile disconnected until the user explicitly reconnects or chooses another authentication method. If another tab has changed the same profile, tell the user to reload Settings before saving so an older form cannot restore a revoked key.
 
 #### 4.2.1 Required settings
 

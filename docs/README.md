@@ -5,7 +5,8 @@
 
 Copy a passage as Markdown or post it straight to your Discourse forum as a topic or reply.
 
-[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi) · [Browser instructions and ZIP download](install.md)
+[![Available in the Chrome Web Store](images/chrome-web-store-badge.png)](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi){ .store-badge }
+[Browser instructions and ZIP download](install.md)
 
 **Your browser sends clips straight to your forum.** There is no Clip To Discourse server. The extension sends no data to Koloki. [How your data is handled](privacy.md)
 

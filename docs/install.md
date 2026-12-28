@@ -5,7 +5,7 @@
 
 The Chrome Web Store keeps Clip To Discourse up to date automatically in desktop Chrome 127 or later, Brave and Microsoft Edge.
 
-[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi){ .md-button .md-button--primary }
+[![Available in the Chrome Web Store](images/chrome-web-store-badge.png)](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi){ .store-badge }
 
 ## Add the extension
 

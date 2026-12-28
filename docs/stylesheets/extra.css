@@ -24,10 +24,11 @@ body[data-md-color-scheme="slate"] {
   }
 }
 
-.md-typeset .md-button--primary {
-  min-height: 44px;
-  text-align: center;
-  align-content: center;
+.md-typeset p:has(> .store-badge) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
 }
 
 .md-copyright__highlight a {
@@ -38,4 +39,13 @@ body[data-md-color-scheme="slate"] {
 .md-typeset img {
   height: auto;
   border: 1px solid #57718855;
+}
+
+/* Google LLC's bordered badge, used under https://developer.chrome.com/docs/webstore/branding
+   Source: https://developer.chrome.com/static/docs/webstore/branding/image/iNEddTyWiMfLSwFD6qGq.png */
+.md-typeset .store-badge img {
+  display: block;
+  width: 204px;
+  aspect-ratio: 340 / 96;
+  border: 0;
 }

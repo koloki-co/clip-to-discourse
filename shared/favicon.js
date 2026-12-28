@@ -113,7 +113,7 @@ async function fetchFaviconBlob(baseUrl) {
     if (!hrefMatch) return null;
     const href = hrefMatch[1];
     const iconUrl = new URL(href, `${normalized}/`);
-    if (iconUrl.origin !== new URL(normalized).origin) return null;
+    if (iconUrl.protocol !== "https:" || iconUrl.origin !== new URL(normalized).origin) return null;
     const iconResponse = await fetch(iconUrl, { redirect: "error" });
     if (!iconResponse.ok) return null;
     if (!isDecodableImageType(iconResponse.headers.get("content-type"))) return null;
@@ -145,10 +145,9 @@ async function blobToDataUrl(blob) {
  * in `chrome.storage.local`. The title explains how to copy without a forum.
  * @param {object} profile - A profile as returned by `getSettingsState` in `shared/settings.js`.
  * @param {boolean} useFavicon - Whether to attempt using the site's favicon (the `useFaviconForIcon` global setting).
- * @param {boolean} allowHttp - Explicit opt-in for plaintext connections.
  * @returns {Promise<void>}
  */
-export async function updateActionIconForProfile(profile, useFavicon, allowHttp = false) {
+export async function updateActionIconForProfile(profile, useFavicon) {
   if (!isProfileConnected(profile)) {
     await restoreDefaultIcon();
     await chrome.action.setTitle({ title: "Clip To Discourse - copy Markdown or connect a forum" });
@@ -156,12 +155,12 @@ export async function updateActionIconForProfile(profile, useFavicon, allowHttp 
   }
 
   await chrome.action.setTitle({ title: "Clip To Discourse" });
-  if (!useFavicon || (/^http:/i.test(profile.baseUrl) && !allowHttp)) {
+  if (!useFavicon) {
     return restoreDefaultIcon();
   }
 
   const cachedDataUrl = await getCachedDataUrl(profile);
-  if (cachedDataUrl) {
+  if (typeof cachedDataUrl === "string" && cachedDataUrl.startsWith("data:image/")) {
     try {
       const imageData = await dataUrlToImageDataMap(cachedDataUrl);
       await chrome.action.setIcon({ imageData });

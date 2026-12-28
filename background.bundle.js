@@ -1,6 +1,7 @@
 import {
-  rememberClip
-} from "./chunks/chunk-5JPIJ7EY.js";
+  rememberClip,
+  updateActionIconForProfile
+} from "./chunks/chunk-YUZ6A6LH.js";
 import {
   CLIP_STYLES,
   DESTINATIONS,
@@ -13,9 +14,8 @@ import {
   isProfileConnected,
   normalizeTitle,
   parseTags,
-  positiveId,
-  updateActionIconForProfile
-} from "./chunks/chunk-UQUPL6SO.js";
+  positiveId
+} from "./chunks/chunk-GMWFHRL4.js";
 import "./chunks/chunk-YLVDSGH3.js";
 
 // shared/clip.js
@@ -111,10 +111,7 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
     return;
   }
   try {
-    const { activeProfile, allowHttp } = await getSettingsState();
-    if (/^http:/i.test(activeProfile.baseUrl) && !allowHttp) {
-      throw new Error("HTTP is disabled. Use HTTPS or check Settings.");
-    }
+    const { activeProfile } = await getSettingsState();
     await clipTabWithProfileDefaults(tab, activeProfile);
     await showClipResultBadge(tab.id, BADGE_SUCCESS);
   } catch {
@@ -136,7 +133,7 @@ async function createContextMenus() {
 }
 async function refreshActionIcon() {
   const state = await getSettingsState();
-  await updateActionIconForProfile(state.activeProfile, state.useFaviconForIcon, state.allowHttp);
+  await updateActionIconForProfile(state.activeProfile, state.useFaviconForIcon);
 }
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (!tab || !tab.id) {

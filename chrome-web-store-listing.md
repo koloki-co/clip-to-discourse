@@ -15,7 +15,9 @@ Keep a reading list in a Discourse topic, collect sources for a project or share
 
 Highlight a paragraph on a web page and open Clip To Discourse. It picks up your selection and keeps formatting such as links and bold text. Add a note, edit the Markdown and copy it into your editor. You can try this without an account.
 
-To post directly, connect your forum in Settings. Choose User API and approve access in Discourse. Your forum must allow User API keys and your account must have permission to post. If User API is unavailable, your administrator can provide a scoped, single-user API key.
+Your browser converts the page to Markdown. When you post, your browser sends the clip directly to your chosen Discourse forum. There is no Clip To Discourse server. The extension sends no data to Koloki and includes no analytics.
+
+To post directly, enter your forum's HTTPS address in Settings. Choose User API and approve access in Discourse. Your forum must allow User API keys and your account must have permission to post. If User API is unavailable, your administrator can provide a scoped, single-user API key.
 
 For a new topic, choose a category, edit the title and add tags. You can feature the source link beside the title in categories that support it. For a reply, paste a topic link or pick a recent topic. Check the destination, then click Clip.
 
@@ -23,7 +25,7 @@ Choose a title and link, a short excerpt, readable article text or a selection. 
 
 Ctrl+Shift+K opens the popup. Ctrl+Shift+L posts a link immediately when your active profile has Title + URL and a default destination. Use Command instead of Ctrl on macOS.
 
-The extension converts content in your browser. Posting sends the clip directly to your chosen Discourse site. The extension stores credentials locally and keeps recent destinations and duplicate reminders for the browser session. Koloki receives no clips or usage analytics. Copying writes to your system clipboard.
+The extension stores credentials locally and keeps recent destinations and duplicate reminders for the browser session. Copying writes to your system clipboard.
 
 Requires Chrome 127 or later.
 

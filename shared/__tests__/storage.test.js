@@ -333,10 +333,11 @@ describe("Chrome Storage Configuration", () => {
       // to profile-2 before the credential arrived.
       await setActiveProfile("profile-2");
 
-      await saveProfile("profile-1", { userApiKey: "key-for-profile-1" });
+      const saved = await saveProfile("profile-1", { userApiKey: "key-for-profile-1" });
 
       const profile1 = mockLocal.profiles.find((profile) => profile.id === "profile-1");
       const profile2 = mockLocal.profiles.find((profile) => profile.id === "profile-2");
+      expect(saved).toEqual(profile1);
       expect(profile1.userApiKey).toBe("key-for-profile-1");
       expect(profile2.userApiKey).toBeFalsy();
     });
@@ -345,6 +346,19 @@ describe("Chrome Storage Configuration", () => {
       await expect(saveProfile("deleted-profile", { userApiKey: "orphan-key" }))
         .rejects.toThrow("Profile no longer exists.");
       expect(mockLocal.profiles.every((profile) => !profile.userApiKey)).toBe(true);
+    });
+
+    it("only accepts the first concurrent save from the same profile snapshot", async () => {
+      const { activeProfile } = await getSettingsState();
+      const results = await Promise.allSettled(["first", "second"].map(defaultTags =>
+        saveProfile(activeProfile.id, { defaultTags }, activeProfile)
+      ));
+      const saved = results.filter(result => result.status === "fulfilled");
+      const conflicts = results.filter(result => result.status === "rejected");
+      expect(saved).toHaveLength(1);
+      expect(conflicts).toHaveLength(1);
+      expect(conflicts[0].reason.message).toContain("Reload Settings");
+      expect(mockLocal.profiles[0]).toEqual(saved[0].value);
     });
 
     it("keeps defaults on reauthorisation but drops stale forum data on a partial address change", async () => {

@@ -89,9 +89,15 @@ Accessible via:
 or
 - Popup → “Settings” link/button
 
+The header and bottom of the form each have a **Save Settings** button. Both submit the same form. Disable both while saving or when the form matches the saved settings. Show **Settings saved.** beside both buttons on success and announce it once. Changing the theme saves it immediately.
+
+Save global preferences independently of the forum profile. A preference change alone must work without a forum or a site permission prompt. If one storage write fails, keep only the outstanding edits pending for retry.
+
+User API approval and revocation apply to the profile that started the operation, even if the popup switches to another profile. Keep other edits pending. Revoking a User API key must leave the profile disconnected until the user explicitly reconnects or chooses another authentication method. If another tab has changed the same profile, tell the user to reload Settings before saving so an older form cannot restore a revoked key.
+
 #### 4.2.1 Required settings
 
-- Discourse BaseURL e.g. https://forum.example.com, stored without trailing slash
+- Forum address (HTTPS), e.g. `https://forum.example.com`, stored without a trailing slash
 - Authentication method:
    - User API authorization through Discourse's device authorization flow, with the encrypted credential returned by polling and stored in `chrome.storage.local`; this is the preferred user-facing path and does not require an allowlisted callback URL
    - Redirect-based `/user-api-key/new` authorization as a compatibility fallback for older Discourse sites that do not advertise device authorization
@@ -227,17 +233,18 @@ The final bare URL ensures Discourse Oneboxing.
 
 Use `chrome.storage.local` for profiles (including credentials) and `activeProfileId`.
 
-Use `chrome.storage.sync` for small non-sensitive global preferences such as `useFaviconForIcon`, `allowHttp`, and the selected theme.
+Use `chrome.storage.sync` for `useFaviconForIcon` and the selected theme. Ignore the obsolete `allowHttp` preference.
 
-No server-side state required.
+There is no Clip To Discourse server. The extension must send clips and credentials directly to the selected forum and must not report data or usage to Koloki.
 
 ## 7. Permissions
 
-The [manifest](../manifest.json) requests `storage`, `activeTab`, `scripting`, `identity` and `contextMenus`. Request optional host access for the selected forum within a user action. Copying uses a clipboard write from a button click. No clipboard read or bookmarks access is needed.
+The [manifest](../manifest.json) requests `storage`, `activeTab`, `scripting`, `identity` and `contextMenus`. Request optional HTTPS host access for the selected forum within a user action. Copying uses a clipboard write from a button click. No clipboard read or bookmarks access is needed.
 
 ## 8. Security Model (MVP)
 
 * API key is stored client-side, never sent to any external service other than the user’s Discourse instance.
+* All builds require HTTPS for forum requests, including authorisation and optional icons. Reject API and icon redirects. Treat saved HTTP profiles as disconnected and prompt the user to reconnect. Never upgrade a URL automatically or reuse its credentials at a different address. Users can still copy Markdown and clip from HTTP pages.
 
 Documentation must suggest that users:
 

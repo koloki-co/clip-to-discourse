@@ -29,9 +29,9 @@ The extension requests optional site access when you save, test or authorise a p
 
 Categories load when the Default Category control receives a pointer interaction. Check that the profile has a valid base URL and credential, then reopen that control. The extension only lists categories visible to the configured account.
 
-## HTTP Profile Is Rejected
+## HTTP profile is rejected
 
-HTTPS is required by default. For local development or a trusted intranet only, enter the HTTP base URL and enable **Allow HTTP connections (advanced)**. HTTP sends credentials in plaintext, so do not enable it for a public site.
+Use HTTPS for every forum, including local development and intranet sites. The browser must trust the forum's certificate. For profiles saved with the old HTTP option, [reconnect over HTTPS](../help.md#my-forum-will-not-connect).
 
 ## Theme Does Not Match Expectations
 
@@ -59,7 +59,7 @@ If a site uses the redirect fallback, ask its administrator to allow the redirec
 
 Install Chromium once with `npx playwright install chromium`, then run `npm run test:e2e`. The tests create a temporary persistent Chromium profile, copy the unpacked extension, use dummy credentials, and block non-loopback traffic.
 
-Headless Chromium cannot accept extension host-permission prompts. The test fixture grants only its loopback mock API host in a temporary manifest copy and checks that the production manifest retains optional host access. Do not add broad permanent host permissions to make a test pass.
+Headless Chromium cannot accept extension host-permission prompts. The test fixture grants only its HTTPS loopback mock API host in a temporary manifest copy and checks that the production manifest retains optional host access. The tests need `openssl` on your path to create a disposable certificate. Do not add broad permanent host permissions to make a test pass.
 
 ## Useful Validation Commands
 

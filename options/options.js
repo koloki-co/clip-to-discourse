@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import { topicIdFromInput } from "../shared/destination.js";
+import { isValidForumUrl } from "../shared/forum-url.js";
 
 import {
+  EMPTY_FORUM_FIELDS,
   getSettingsState,
   isProfileConnected,
+  normalizeBaseUrl,
   saveProfile,
   addProfile,
   duplicateProfile,
@@ -23,7 +26,6 @@ import {
   revokeUserApiKey,
   testConnection
 } from "../shared/discourse.js";
-import { updateActionIconForProfile } from "../shared/favicon.js";
 import { attachTagAutocomplete } from "../shared/tag-autocomplete.js";
 import {
   decryptUserApiPayload,
@@ -34,7 +36,8 @@ import { applyTheme } from "../shared/theme.js";
 // Options page controller for managing profiles and defaults.
 const form = document.getElementById("settings-form");
 const statusEl = document.getElementById("status");
-const submitButton = form.querySelector("button[type=submit]");
+const headerStatus = document.getElementById("headerStatus");
+const saveButtons = document.querySelectorAll(".save-settings");
 const testButton = document.getElementById("testConnection");
 const profileList = document.getElementById("profileList");
 const addProfileButton = document.getElementById("addProfile");
@@ -71,15 +74,12 @@ const userApiDeviceCode = document.getElementById("userApiDeviceCode");
 const defaultCategoryStatus = document.getElementById("defaultCategoryStatus");
 const defaultTagsDatalist = document.getElementById("default-tags-list");
 const defaultTagsStatus = document.getElementById("defaultTagsStatus");
-const httpWarning = document.getElementById("httpWarning");
-const allowHttpToggle = document.querySelector(".allow-http-toggle");
 
 // Cache field references to simplify validation and save logic.
 const fields = {
   useFaviconForIcon: document.getElementById("useFaviconForIcon"),
   theme: document.getElementById("theme"),
   baseUrl: document.getElementById("baseUrl"),
-  allowHttp: document.getElementById("allowHttp"),
   authMethod: document.getElementById("authMethod"),
   apiUsername: document.getElementById("apiUsername"),
   apiKey: document.getElementById("apiKey"),
@@ -107,8 +107,15 @@ const errors = {
 let profiles = [];
 let activeProfileId = "";
 let formBaseUrl = "";
-let useFaviconForIcon = false;
 let categoriesLoadedForProfileId = "";
+let busy = false;
+// Profile names have their own actions. The client ID is generated internally.
+const globalFields = [fields.theme, fields.useFaviconForIcon];
+const forumFields = Object.keys(EMPTY_FORUM_FIELDS).map(name => fields[name]);
+const profileFields = Object.values(fields).filter(field =>
+  field !== fields.userApiClientId && !globalFields.includes(field)
+);
+const savedValues = new Map();
 const resetDefaultTagSuggestions = attachTagAutocomplete({
   input: fields.defaultTags,
   datalist: defaultTagsDatalist,
@@ -120,9 +127,6 @@ const resetDefaultTagSuggestions = attachTagAutocomplete({
     const { baseUrl, authMethod } = activeProfileCredentials();
     if (!isProfileConnected(profile) || profile.baseUrl !== baseUrl || profile.authMethod !== authMethod) {
       throw new Error("Save a connected profile to load tag suggestions, or enter tags manually.");
-    }
-    if (/^http:/i.test(baseUrl) && !fields.allowHttp.checked) {
-      throw new Error("Enable Allow HTTP to load tags from this site, or enter tags manually.");
     }
     if (!await chrome.permissions.contains({ origins: [getOriginPattern(baseUrl)] })) {
       throw new Error("Save the profile to grant browser access, or enter tags manually.");
@@ -162,7 +166,7 @@ function setUserApiDeviceCode(code = "") {
 
 function activeProfileCredentials() {
   return {
-    baseUrl: fields.baseUrl.value.trim().replace(/\/+$/, ""),
+    baseUrl: normalizeBaseUrl(fields.baseUrl.value),
     authMethod: getActiveAuthMethod(),
     apiUsername: fields.apiUsername.value.trim(),
     apiKey: fields.apiKey.value.trim(),
@@ -201,7 +205,7 @@ async function loadDefaultCategories() {
     return;
   }
   if (!validateBaseUrlField()) {
-    defaultCategoryStatus.textContent = "Check the forum address and HTTP preference before loading categories.";
+    defaultCategoryStatus.textContent = "Check the HTTPS forum address before loading categories.";
     return;
   }
   if (profile.authMethod === AUTH_METHODS.USER_API && !profile.userApiKey) {
@@ -230,7 +234,7 @@ async function loadDefaultCategories() {
   } catch (error) {
     if (stillCurrent()) defaultCategoryStatus.textContent = error.message || "Categories could not be loaded.";
   } finally {
-    fields.defaultCategoryId.disabled = false;
+    fields.defaultCategoryId.disabled = busy;
     categoriesLoading = false;
   }
 }
@@ -277,18 +281,9 @@ function setAuthMethod(authMethod) {
   }
 }
 
-function refreshUserApiControls(disabled = false) {
-  if (disabled) {
-    checkUserApiSupportButton.disabled = true;
-    connectUserApiButton.disabled = true;
-    revokeUserApiButton.disabled = true;
-    return;
-  }
-
-  checkUserApiSupportButton.disabled = false;
-  connectUserApiButton.disabled = false;
-  const isAuthorized = Boolean(fields.userApiKey.value.trim());
-  revokeUserApiButton.disabled = !isAuthorized;
+function refreshUserApiControls() {
+  const isAuthorized = isValidForumUrl(fields.baseUrl.value) && Boolean(fields.userApiKey.value.trim());
+  revokeUserApiButton.disabled = busy || !isAuthorized;
   connectUserApiButton.textContent = isAuthorized
     ? "Authorize again"
     : "Authorize Clip To Discourse";
@@ -308,8 +303,46 @@ function setExtensionVersion() {
 }
 
 function setStatus(message, isError = false) {
+  headerStatus.textContent = "";
+  headerStatus.classList.remove("is-error");
   statusEl.textContent = message;
   statusEl.classList.toggle("is-error", isError);
+}
+
+function setSaveStatus(message, isError = false) {
+  setStatus(message, isError);
+  headerStatus.textContent = message;
+  headerStatus.classList.toggle("is-error", isError);
+}
+
+function fieldValue(field) {
+  return field.type === "checkbox" ? field.checked : field.value;
+}
+
+function valuesFor(controls) {
+  return Object.fromEntries(controls.map(field => [field.name, fieldValue(field)]));
+}
+
+function rememberSavedValues(controls) {
+  for (const field of controls) savedValues.set(field, fieldValue(field));
+}
+
+function hasChanged(field) {
+  return savedValues.has(field) && fieldValue(field) !== savedValues.get(field);
+}
+
+function updateSaveButtons() {
+  const disabled = busy || !(profileFields.some(hasChanged) || globalFields.some(hasChanged));
+  for (const button of saveButtons) button.disabled = disabled;
+}
+
+function handleSettingsEdit(event) {
+  if (!savedValues.has(event.target)) return;
+  const error = errors[event.target.id];
+  if (error) error.textContent = "";
+  if (event.target === fields.baseUrl && /^http:/i.test(fields.baseUrl.value)) validateBaseUrlField();
+  if (headerStatus.textContent) setStatus("");
+  updateSaveButtons();
 }
 
 function clearErrors() {
@@ -321,22 +354,14 @@ function clearErrors() {
 function validateBaseUrlField() {
   const baseUrl = fields.baseUrl.value.trim();
   if (!baseUrl) {
-    errors.baseUrl.textContent = "Base URL is required.";
+    errors.baseUrl.textContent = "Enter your forum’s HTTPS address.";
     return false;
   }
 
-  try {
-    const parsed = new URL(baseUrl);
-    if (!/^https?:\/\//i.test(baseUrl) || /[\\?#\s]/.test(baseUrl) ||
-        parsed.hostname.includes("*") || parsed.username || parsed.password) {
-      throw new Error("Invalid protocol");
-    }
-    if (parsed.protocol === "http:" && !fields.allowHttp?.checked) {
-      errors.baseUrl.textContent = "HTTP connections are disabled by default. Enable \"Allow HTTP connections (advanced)\" below to connect to a non-HTTPS instance.";
-      return false;
-    }
-  } catch {
-    errors.baseUrl.textContent = "Enter a valid URL (http or https).";
+  if (!isValidForumUrl(baseUrl)) {
+    errors.baseUrl.textContent = /^http:/i.test(baseUrl)
+      ? "HTTP forums are no longer supported. Enter your forum’s HTTPS address and reconnect."
+      : "Enter a valid HTTPS forum address, such as https://forum.example.com.";
     return false;
   }
 
@@ -345,9 +370,8 @@ function validateBaseUrlField() {
 
 // Convert a base URL into a Chrome host permission pattern.
 function getOriginPattern(baseUrl) {
-  const normalized = baseUrl.trim().replace(/\/+$/, "");
-  const parsed = new URL(normalized);
-  return `${parsed.protocol}//${parsed.hostname}/*`;
+  if (!isValidForumUrl(baseUrl)) throw new Error("Enter a valid HTTPS forum address.");
+  return `https://${new URL(baseUrl).hostname}/*`;
 }
 
 // Ensure the extension has permission to call the Discourse instance.
@@ -395,15 +419,18 @@ function renderProfiles() {
     button.dataset.profileId = profile.id;
     button.setAttribute("role", "option");
     button.setAttribute("aria-selected", String(profile.id === activeProfileId));
+    button.disabled = busy;
     button.textContent = profile.name || "Untitled";
     profileList.appendChild(button);
   });
-  deleteProfileButton.disabled = profiles.length <= 1;
+  deleteProfileButton.disabled = busy || profiles.length <= 1;
 }
 
 // Apply the active profile into the form fields.
 function fillProfileForm(profile) {
+  clearErrors();
   fields.baseUrl.value = profile.baseUrl || "";
+  if (fields.baseUrl.value) validateBaseUrlField();
   formBaseUrl = fields.baseUrl.value;
   setAuthMethod(profile.authMethod || AUTH_METHODS.USER_API);
   fields.apiUsername.value = profile.apiUsername || "";
@@ -425,34 +452,7 @@ function fillProfileForm(profile) {
   setUserApiStatus("");
   setUserApiDeviceCode();
   refreshUserApiControls();
-}
-
-function refreshHttpWarning() {
-  if (!allowHttpToggle || !fields.allowHttp) {
-    return;
-  }
-  const baseUrl = fields.baseUrl.value.trim();
-  let isHttp = false;
-  try {
-    isHttp = new URL(baseUrl).protocol === "http:";
-  } catch {
-    // Not a valid URL yet; leave controls hidden.
-  }
-  if (isHttp) {
-    allowHttpToggle.classList.remove("hidden");
-  } else {
-    allowHttpToggle.classList.add("hidden");
-    if (httpWarning) {
-      httpWarning.classList.add("hidden");
-    }
-  }
-}
-
-function updateHttpWarningVisibility() {
-  if (!httpWarning || !fields.allowHttp) {
-    return;
-  }
-  httpWarning.classList.toggle("hidden", !fields.allowHttp.checked);
+  rememberSavedValues(profileFields);
 }
 
 // Pull settings from storage and refresh the form UI.
@@ -460,98 +460,93 @@ async function loadSettings() {
   const state = await getSettingsState();
   profiles = state.profiles || [];
   activeProfileId = state.activeProfileId;
-  useFaviconForIcon = state.useFaviconForIcon;
   fields.theme.value = state.theme;
+  fields.useFaviconForIcon.checked = state.useFaviconForIcon;
+  rememberSavedValues(globalFields);
   applyTheme(state.theme);
-  if (fields.allowHttp) {
-    fields.allowHttp.checked = state.allowHttp || false;
-  }
   renderProfiles();
   fillProfileForm(state.activeProfile);
-  fields.useFaviconForIcon.checked = useFaviconForIcon;
-  refreshHttpWarning();
+  updateSaveButtons();
 }
 
-function setButtonsDisabled(disabled) {
-  fields.baseUrl.disabled = disabled;
-  fields.allowHttp.disabled = disabled;
-  submitButton.disabled = disabled;
-  testButton.disabled = disabled;
-  addProfileButton.disabled = disabled;
-  renameProfileButton.disabled = disabled;
-  duplicateProfileButton.disabled = disabled;
+// The popup can switch the active profile while Settings is awaiting approval.
+// Keep editing the profile we saved without changing the popup's selection.
+async function updateProfile(profileId, changes) {
+  const original = profiles.find(profile => profile.id === profileId);
+  const saved = await saveProfile(profileId, changes, original);
+  profiles = profiles.map(profile => profile.id === profileId ? saved : profile);
+  return saved;
+}
+
+// Authorising and revoking write only the connection. Keep any edits to
+// defaults and global preferences pending until the user chooses Save.
+async function saveConnection(profileId, connection) {
+  const profile = await updateProfile(profileId, connection);
+  for (const name of Object.keys(connection)) {
+    fields[name].value = profile[name];
+  }
+  formBaseUrl = profile.baseUrl;
+  // Compare pending edits with what storage kept or cleared, including any
+  // admin key that belonged to the previous address.
+  for (const field of [fields.baseUrl, fields.authMethod, ...forumFields]) {
+    if (savedValues.has(field)) savedValues.set(field, profile[field.name]);
+  }
+  setAuthMethod(profile.authMethod);
+  categoriesLoadedForProfileId = "";
+  defaultCategoryStatus.textContent = "Categories load when this field is opened.";
+  setUserApiDeviceCode();
+}
+
+function setBusy(disabled) {
+  busy = disabled;
+  // Include open create, rename and delete panels and the external Save button.
+  for (const control of form.elements) control.disabled = disabled;
+  fields.defaultCategoryId.disabled = disabled || categoriesLoading;
   deleteProfileButton.disabled = disabled || profiles.length <= 1;
-  fields.theme.disabled = disabled;
-  // Switching profile or auth method mid-operation would make a slow flow
-  // (device authorization, permission prompt) save into the wrong profile.
-  profileList.querySelectorAll("button").forEach((button) => {
-    button.disabled = disabled;
-  });
-  authTabButtons.forEach((button) => {
-    button.disabled = disabled;
-  });
-  refreshUserApiControls(disabled);
+  refreshUserApiControls();
+  updateSaveButtons();
 }
 
-// Save profile + global settings back to storage.
+async function saveProfileForm() {
+  const profileId = activeProfileId;
+  const profile = valuesFor(profileFields);
+  const topic = profile.defaultTopicId.trim();
+  profile.defaultTopicId = topic ? String(topicIdFromInput(topic, profile.baseUrl)) : "";
+  await ensureHostPermission(profile.baseUrl);
+  profile.userApiClientId = profile.authMethod === AUTH_METHODS.USER_API
+    ? ensureUserApiClientId()
+    : fields.userApiClientId.value;
+  fillProfileForm(await updateProfile(profileId, profile));
+}
+
+// Local and sync storage can fail independently. Record each successful
+// write immediately so a retry only touches the settings still pending.
 async function handleSubmit(event) {
   event.preventDefault();
-  clearErrors();
+  if (busy) return;
+  const saveLocal = profileFields.some(hasChanged);
+  const changedGlobals = globalFields.filter(hasChanged);
+  if (!saveLocal && !changedGlobals.length) return;
 
-  if (!validateFields()) {
-    setStatus("Fix the highlighted fields and try again.", true);
+  if (saveLocal && !validateFields()) {
+    setSaveStatus("Fix the highlighted fields and try again.", true);
     return;
   }
 
-  setButtonsDisabled(true);
-  setStatus("Saving...");
+  setBusy(true);
+  setSaveStatus("Saving...");
 
-  const targetProfileId = activeProfileId;
   try {
-    const defaultTopic = fields.defaultTopicId.value.trim();
-    const defaultTopicId = defaultTopic ? String(topicIdFromInput(defaultTopic, fields.baseUrl.value)) : "";
-    await ensureHostPermission(fields.baseUrl.value);
-
-    const authMethod = getActiveAuthMethod();
-    if (authMethod === AUTH_METHODS.USER_API && !fields.userApiClientId.value.trim()) {
-      fields.userApiClientId.value = createUserApiClientId();
+    if (saveLocal) await saveProfileForm();
+    if (changedGlobals.length) {
+      await saveGlobalSettings(valuesFor(changedGlobals));
+      rememberSavedValues(changedGlobals);
     }
-
-    await saveProfile(targetProfileId, {
-      baseUrl: fields.baseUrl.value,
-      authMethod,
-      apiUsername: fields.apiUsername.value,
-      apiKey: fields.apiKey.value,
-      userApiKey: fields.userApiKey.value,
-      userApiClientId: fields.userApiClientId.value,
-      defaultClipStyle: fields.defaultClipStyle.value,
-      defaultDestination: fields.defaultDestination.value,
-      defaultCategoryId: fields.defaultCategoryId.value,
-      defaultTopicId,
-      defaultTags: fields.defaultTags.value,
-      titleTemplate: fields.titleTemplate.value,
-      titleUrlTemplate: fields.titleUrlTemplate.value,
-      excerptTemplate: fields.excerptTemplate.value,
-      fullTextTemplate: fields.fullTextTemplate.value,
-      textSelectionTemplate: fields.textSelectionTemplate.value
-    });
-
-    await saveGlobalSettings({
-      useFaviconForIcon: fields.useFaviconForIcon.checked,
-      allowHttp: fields.allowHttp?.checked || false,
-      theme: fields.theme.value
-    });
-
-    await loadSettings();
-    await updateActionIconForProfile(
-      profiles.find((profile) => profile.id === activeProfileId),
-      fields.useFaviconForIcon.checked, fields.allowHttp.checked
-    );
-    setStatus("Settings saved.");
+    setSaveStatus("Settings saved.");
   } catch (error) {
-    setStatus(error.message || "Failed to save settings.", true);
+    setSaveStatus(error.message || "Failed to save settings.", true);
   } finally {
-    setButtonsDisabled(false);
+    setBusy(false);
   }
 }
 
@@ -560,14 +555,16 @@ async function handleThemeChange() {
   applyTheme(theme);
   try {
     await saveGlobalSettings({ theme });
+    savedValues.set(fields.theme, theme);
   } catch (error) {
     setStatus(error.message || "Failed to save theme preference.", true);
+  } finally {
+    updateSaveButtons();
   }
 }
 
 // Validate credentials against the Discourse API without saving.
 async function handleTestConnection() {
-  clearErrors();
   if (!validateFields()) {
     setStatus("Fix the highlighted fields and try again.", true);
     return;
@@ -579,20 +576,13 @@ async function handleTestConnection() {
     return;
   }
 
-  setButtonsDisabled(true);
+  setBusy(true);
   setStatus("Testing connection...");
 
   try {
-    await ensureHostPermission(fields.baseUrl.value.trim());
-
-    const result = await testConnection({
-      baseUrl: fields.baseUrl.value.trim().replace(/\/+$/, ""),
-      authMethod: getActiveAuthMethod(),
-      apiUsername: fields.apiUsername.value.trim(),
-      apiKey: fields.apiKey.value.trim(),
-      userApiKey: fields.userApiKey.value.trim(),
-      userApiClientId: fields.userApiClientId.value.trim()
-    });
+    const credentials = activeProfileCredentials();
+    await ensureHostPermission(credentials.baseUrl);
+    const result = await testConnection(credentials);
     setStatus(
       result.username
         ? `Connection successful — authenticated as @${result.username}.`
@@ -601,7 +591,7 @@ async function handleTestConnection() {
   } catch (error) {
     setStatus(error.message || "Connection failed.", true);
   } finally {
-    setButtonsDisabled(false);
+    setBusy(false);
   }
 }
 
@@ -632,11 +622,11 @@ async function handleCheckUserApiSupport() {
     return;
   }
 
-  setButtonsDisabled(true);
+  setBusy(true);
   setUserApiStatus("Checking API version...");
 
   try {
-    const baseUrl = fields.baseUrl.value.trim().replace(/\/+$/, "");
+    const baseUrl = normalizeBaseUrl(fields.baseUrl.value);
     await ensureHostPermission(baseUrl);
     const capabilities = await checkUserApiVersion({ baseUrl });
     const versionText = capabilities.version ? `User API version: ${capabilities.version}.` : "User API endpoint is reachable.";
@@ -649,7 +639,7 @@ async function handleCheckUserApiSupport() {
     setUserApiStatus(error.message || "Failed to check User API support.", true);
     setStatus(error.message || "Failed to check User API support.", true);
   } finally {
-    setButtonsDisabled(false);
+    setBusy(false);
   }
 }
 
@@ -663,12 +653,12 @@ async function handleConnectUserApi() {
     return;
   }
 
-  setButtonsDisabled(true);
+  setBusy(true);
   setUserApiStatus("Preparing secure login...");
 
   const targetProfileId = activeProfileId;
   try {
-    const baseUrl = fields.baseUrl.value.trim().replace(/\/+$/, "");
+    const baseUrl = normalizeBaseUrl(fields.baseUrl.value);
     await ensureHostPermission(baseUrl);
 
     const capabilities = await checkUserApiVersion({ baseUrl });
@@ -687,7 +677,8 @@ async function handleConnectUserApi() {
         publicKey: publicKeyPem
       });
       const authorizationUrl = deviceRequest.verification_uri_with_request || deviceRequest.verification_uri;
-      if (new URL(authorizationUrl).origin !== new URL(baseUrl).origin) {
+      const approval = new URL(authorizationUrl);
+      if (approval.protocol !== "https:" || approval.origin !== new URL(baseUrl).origin) {
         throw new Error("The authorization address does not match this forum. Check the forum address.");
       }
       setUserApiDeviceCode(deviceRequest.user_code);
@@ -775,22 +766,12 @@ async function handleConnectUserApi() {
       throw new Error("Authorization payload did not include a User API key.");
     }
 
-    fields.userApiKey.value = decrypted.key;
-    fields.userApiClientId.value = clientId;
-    setAuthMethod(AUTH_METHODS.USER_API);
-    refreshUserApiControls();
-    setUserApiDeviceCode();
-
-    await saveProfile(targetProfileId, {
+    await saveConnection(targetProfileId, {
       baseUrl,
       authMethod: AUTH_METHODS.USER_API,
-      apiKey: fields.apiKey.value,
-      apiUsername: fields.apiUsername.value,
       userApiKey: decrypted.key,
       userApiClientId: clientId
     });
-
-    await loadSettings();
 
     let username = "";
     try {
@@ -825,7 +806,7 @@ async function handleConnectUserApi() {
     if (!fields.userApiKey.value.trim()) {
       setUserApiDeviceCode();
     }
-    setButtonsDisabled(false);
+    setBusy(false);
   }
 }
 
@@ -850,12 +831,12 @@ async function handleRevokeUserApi() {
     return;
   }
 
-  setButtonsDisabled(true);
+  setBusy(true);
   setUserApiStatus("Revoking key...");
 
   const targetProfileId = activeProfileId;
   try {
-    const baseUrl = fields.baseUrl.value.trim().replace(/\/+$/, "");
+    const baseUrl = normalizeBaseUrl(fields.baseUrl.value);
     await ensureHostPermission(baseUrl);
 
     await revokeUserApiKey({
@@ -865,34 +846,35 @@ async function handleRevokeUserApi() {
     });
 
     fields.userApiKey.value = "";
-    setAuthMethod(AUTH_METHODS.ADMIN_API_KEY);
-    await saveProfile(targetProfileId, {
+    await saveConnection(targetProfileId, {
       baseUrl,
-      authMethod: AUTH_METHODS.ADMIN_API_KEY,
+      // Never silently switch posting to a stored administrator-issued key.
+      authMethod: AUTH_METHODS.USER_API,
       userApiKey: "",
       userApiClientId: fields.userApiClientId.value.trim()
     });
 
-    await loadSettings();
     setUserApiStatus("Authorization revoked.");
     setStatus("Clip To Discourse authorization revoked.");
   } catch (error) {
     setUserApiStatus(error.message || "Failed to revoke User API key.", true);
     setStatus(error.message || "Failed to revoke User API key.", true);
   } finally {
-    setButtonsDisabled(false);
+    setBusy(false);
   }
 }
 
 function handleAuthMethodClick(event) {
   const authMethod = event.currentTarget.dataset.authMethod;
   setAuthMethod(authMethod);
-  clearErrors();
+  errors.apiUsername.textContent = "";
+  errors.apiKey.textContent = "";
   setUserApiStatus("");
   setStatus("");
+  updateSaveButtons();
 }
 
-// Switch active profile and keep the toolbar icon in sync.
+// The background storage listener updates the toolbar for all profile changes.
 async function handleProfileChange(selectedId) {
   if (!selectedId || selectedId === activeProfileId) {
     return;
@@ -900,14 +882,17 @@ async function handleProfileChange(selectedId) {
   closeProfileRenamePanel();
   closeProfileCreatePanel();
   closeProfileDeletePanel();
+  setBusy(true);
   setStatus("Switching profile...");
-  await setActiveProfile(selectedId);
-  await loadSettings();
-  await updateActionIconForProfile(
-    profiles.find((profile) => profile.id === activeProfileId),
-    fields.useFaviconForIcon.checked, fields.allowHttp.checked
-  );
-  setStatus("");
+  try {
+    await setActiveProfile(selectedId);
+    await loadSettings();
+    setStatus("");
+  } catch (error) {
+    setStatus(error.message || "Could not switch profiles.", true);
+  } finally {
+    setBusy(false);
+  }
 }
 
 function closeProfileRenamePanel() {
@@ -955,16 +940,16 @@ async function handleSaveProfileName() {
     profileNameInput.focus();
     return;
   }
-  saveProfileNameButton.disabled = true;
+  setBusy(true);
   try {
-    await saveProfile(activeProfileId, { name });
+    await updateProfile(activeProfileId, { name });
     closeProfileRenamePanel();
-    await loadSettings();
+    renderProfiles();
     setStatus(`Profile renamed to "${name}".`);
   } catch (error) {
     profileNameError.textContent = error.message || "The profile could not be renamed.";
   } finally {
-    saveProfileNameButton.disabled = false;
+    setBusy(false);
   }
 }
 
@@ -972,17 +957,16 @@ async function handleDuplicateProfile() {
   closeProfileRenamePanel();
   closeProfileCreatePanel();
   closeProfileDeletePanel();
-  setButtonsDisabled(true);
+  setBusy(true);
   setStatus("Duplicating profile...");
   try {
     const profile = await duplicateProfile(activeProfileId);
     await loadSettings();
-    await updateActionIconForProfile(profile, fields.useFaviconForIcon.checked, fields.allowHttp.checked);
     setStatus(`Profile duplicated as "${profile.name}".`);
   } catch (error) {
     setStatus(error.message || "The profile could not be duplicated.", true);
   } finally {
-    setButtonsDisabled(false);
+    setBusy(false);
   }
 }
 
@@ -994,22 +978,18 @@ async function handleCreateProfile() {
     return;
   }
 
-  createProfileButton.disabled = true;
+  setBusy(true);
   setStatus("Adding profile...");
   try {
     await addProfile({ name });
     closeProfileCreatePanel();
     await loadSettings();
-    await updateActionIconForProfile(
-      profiles.find((profile) => profile.id === activeProfileId),
-      fields.useFaviconForIcon.checked, fields.allowHttp.checked
-    );
     setStatus(`Profile "${name}" created.`);
   } catch (error) {
     newProfileNameError.textContent = error.message || "The profile could not be created.";
     setStatus(error.message || "The profile could not be created.", true);
   } finally {
-    createProfileButton.disabled = false;
+    setBusy(false);
   }
 }
 
@@ -1029,26 +1009,24 @@ function handleDeleteProfile() {
 
 // Delete the active profile and fall back to another one.
 async function handleConfirmDeleteProfile() {
-  confirmDeleteProfileButton.disabled = true;
+  setBusy(true);
   setStatus("Deleting profile...");
   try {
     await deleteProfile(activeProfileId);
     closeProfileDeletePanel();
     await loadSettings();
-    await updateActionIconForProfile(
-      profiles.find((profile) => profile.id === activeProfileId),
-      fields.useFaviconForIcon.checked, fields.allowHttp.checked
-    );
     setStatus("Profile deleted.");
   } catch (error) {
     setStatus(error.message || "The profile could not be deleted.", true);
   } finally {
-    confirmDeleteProfileButton.disabled = false;
+    setBusy(false);
   }
 }
 
 // Wire up form actions after the DOM is ready.
 form.addEventListener("submit", handleSubmit);
+form.addEventListener("input", handleSettingsEdit);
+form.addEventListener("change", handleSettingsEdit);
 testButton.addEventListener("click", handleTestConnection);
 profileList.addEventListener("click", (event) => {
   const button = event.target.closest("[data-profile-id]");
@@ -1094,17 +1072,14 @@ checkUserApiSupportButton.addEventListener("click", handleCheckUserApiSupport);
 connectUserApiButton.addEventListener("click", handleConnectUserApi);
 revokeUserApiButton.addEventListener("click", handleRevokeUserApi);
 fields.defaultCategoryId.addEventListener("pointerdown", loadDefaultCategories);
-fields.baseUrl.addEventListener("input", refreshHttpWarning);
 fields.baseUrl.addEventListener("input", () => {
   // A saved credential or topic number belongs to its original forum.
   // Change the form only. Reloading Settings still restores the saved profile.
   const previousUrl = formBaseUrl;
-  formBaseUrl = activeProfileCredentials().baseUrl;
+  formBaseUrl = normalizeBaseUrl(fields.baseUrl.value);
   if (!previousUrl || previousUrl === formBaseUrl) return;
-  const hadConnection = fields.userApiKey.value || fields.apiKey.value || fields.apiUsername.value ||
-    fields.defaultCategoryId.value || fields.defaultTopicId.value || fields.defaultTags.value;
-  fields.userApiKey.value = fields.apiKey.value = fields.apiUsername.value = "";
-  fields.userApiClientId.value = fields.defaultTopicId.value = fields.defaultTags.value = "";
+  const hadConnection = forumFields.some(field => field !== fields.userApiClientId && field.value);
+  for (const field of forumFields) field.value = "";
   categoriesLoadedForProfileId = "";
   setDefaultCategoryOptions([]);
   if (!hadConnection) return;
@@ -1113,10 +1088,6 @@ fields.baseUrl.addEventListener("input", () => {
   setStatus("Forum address changed. Reconnect and choose a destination, or reload to keep the saved settings.");
 });
 fields.baseUrl.addEventListener("input", resetDefaultTagSuggestions);
-if (fields.allowHttp) {
-  fields.allowHttp.addEventListener("change", updateHttpWarningVisibility);
-  fields.allowHttp.addEventListener("change", resetDefaultTagSuggestions);
-}
 fields.theme.addEventListener("change", handleThemeChange);
 authTabButtons.forEach((button) => {
   button.addEventListener("click", handleAuthMethodClick);

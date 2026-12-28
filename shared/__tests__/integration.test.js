@@ -22,6 +22,20 @@ describe("integration", () => {
     vi.unstubAllGlobals();
   });
 
+  it("blocks HTTP before any forum request, including User API approval and revocation", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const profile = { baseUrl: "HTTP://forum.example", userApiKey: "test-only" };
+    for (const request of [checkUserApiVersion, createUserApiDeviceRequest, pollUserApiDeviceRequest,
+      revokeUserApiKey, testConnection, listCategories, listTags, createPost]) {
+      await expect(request(profile)).rejects.toThrow(/HTTPS/);
+    }
+    await expect(getTopicTitle(profile, 42)).rejects.toThrow(/HTTPS/);
+    await expect(createPost({ baseUrl: profile.baseUrl, apiUsername: "sample", apiKey: "test-only" }))
+      .rejects.toThrow(/HTTPS/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("only shows the requested topic's title from the configured forum", async () => {
     const profile = { baseUrl: "https://forum.example/community", userApiKey: "test-only" };
     const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ id: 42, title: "Reading list" }) }));

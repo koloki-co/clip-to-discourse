@@ -3,12 +3,21 @@
 
 import { AUTH_METHODS } from "./constants.js";
 import { positiveId } from "./destination.js";
+import { isValidForumUrl } from "./forum-url.js";
+
+// Check the destination at the point of use, including requests made from
+// saved profiles and the background shortcut. Never forward keys on redirects.
+function forumRequest(baseUrl, path, options) {
+  if (!isValidForumUrl(baseUrl)) {
+    throw new Error("Enter a valid HTTPS forum address in Settings and reconnect.");
+  }
+  return fetch(`${baseUrl}${path}`, { ...options, redirect: "error" });
+}
 
 export async function getTopicTitle(profile, topicId, signal) {
   const id = positiveId(topicId, "Topic ID");
-  const response = await fetch(`${profile.baseUrl}/t/${id}.json`, {
+  const response = await forumRequest(profile.baseUrl, `/t/${id}.json`, {
     headers: buildAuthHeaders(profile),
-    redirect: "error",
     signal
   });
   if (!response.ok) return "";
@@ -119,9 +128,8 @@ export async function createPost({
   userApiClientId,
   payload
 }) {
-  const response = await fetch(`${baseUrl}/posts.json`, {
+  const response = await forumRequest(baseUrl, "/posts.json", {
     method: "POST",
-    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -165,9 +173,8 @@ export async function testConnection({
   userApiKey,
   userApiClientId
 }) {
-  const response = await fetch(`${baseUrl}/session/current.json`, {
+  const response = await forumRequest(baseUrl, "/session/current.json", {
     method: "GET",
-    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -212,9 +219,8 @@ export async function listCategories({
   userApiKey,
   userApiClientId
 }) {
-  const response = await fetch(`${baseUrl}/site.json`, {
+  const response = await forumRequest(baseUrl, "/site.json", {
     method: "GET",
-    redirect: "error",
     headers: {
       "Accept": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -272,9 +278,8 @@ export async function listTags({
   userApiClientId,
   signal
 }) {
-  const response = await fetch(`${baseUrl}/tags.json`, {
+  const response = await forumRequest(baseUrl, "/tags.json", {
     method: "GET",
-    redirect: "error",
     signal,
     headers: {
       "Accept": "application/json",
@@ -328,9 +333,9 @@ export async function listTags({
 export async function checkUserApiVersion({ baseUrl }) {
   let response;
   try {
-    response = await fetch(`${baseUrl}/user-api-key/new`, { method: "HEAD", redirect: "error" });
+    response = await forumRequest(baseUrl, "/user-api-key/new", { method: "HEAD" });
   } catch (error) {
-    throw new Error(`Could not reach ${baseUrl}: ${error.message}`, { cause: error });
+    throw new Error(`Could not reach the forum: ${error.message}`, { cause: error });
   }
 
   if (response.status === 404) {
@@ -375,9 +380,8 @@ export async function createUserApiDeviceRequest({
   publicKey,
   expiresInSeconds
 }) {
-  const response = await fetch(`${baseUrl}/user-api-key/device.json`, {
+  const response = await forumRequest(baseUrl, "/user-api-key/device.json", {
     method: "POST",
-    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       application_name: applicationName,
@@ -414,9 +418,8 @@ export async function createUserApiDeviceRequest({
  * @throws {Error} With actionable guidance if Discourse returns a non-2xx response, or if the response is missing a status.
  */
 export async function pollUserApiDeviceRequest({ baseUrl, deviceCode }) {
-  const response = await fetch(`${baseUrl}/user-api-key/device/poll.json`, {
+  const response = await forumRequest(baseUrl, "/user-api-key/device/poll.json", {
     method: "POST",
-    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ device_code: deviceCode })
   });
@@ -458,9 +461,8 @@ export async function revokeUserApiKey({ baseUrl, userApiKey, userApiClientId })
     headers["User-Api-Client-Id"] = userApiClientId;
   }
 
-  const response = await fetch(`${baseUrl}/user-api-key/revoke`, {
+  const response = await forumRequest(baseUrl, "/user-api-key/revoke", {
     method: "POST",
-    redirect: "error",
     headers
   });
 

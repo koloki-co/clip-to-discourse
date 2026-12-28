@@ -94,6 +94,19 @@ function buildPayload({ destination, title, categoryId, topicId, raw, tags, feat
   throw new Error("Unsupported destination mode.");
 }
 
+// shared/forum-url.js
+function isValidForumUrl(value) {
+  if (typeof value !== "string" || !/^https:\/\/[^/]/i.test(value) || /[\\?#\s]/.test(value)) {
+    return false;
+  }
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.hostname.includes("*") && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 // shared/theme.js
 function normalizeTheme(value) {
   return Object.values(THEMES).includes(value) ? value : THEMES.SYSTEM;
@@ -249,33 +262,36 @@ async function withStorageLock(name, task) {
 }
 
 // shared/settings.js
+var EMPTY_FORUM_FIELDS = {
+  apiUsername: "",
+  apiKey: "",
+  userApiKey: "",
+  userApiClientId: "",
+  defaultCategoryId: "",
+  defaultTopicId: "",
+  defaultTags: ""
+};
 var DEFAULT_PROFILE = {
   id: "",
   name: "Default",
   baseUrl: "",
   authMethod: AUTH_METHODS.USER_API,
-  apiUsername: "",
-  apiKey: "",
-  userApiKey: "",
-  userApiClientId: "",
+  ...EMPTY_FORUM_FIELDS,
   defaultClipStyle: CLIP_STYLES.TITLE_URL,
   defaultDestination: DESTINATIONS.NEW_TOPIC,
-  defaultCategoryId: "",
-  defaultTopicId: "",
-  defaultTags: "",
   titleTemplate: "Clip: {{title}}",
-  titleUrlTemplate: DEFAULT_CLIP_TEMPLATES.titleUrl,
-  excerptTemplate: DEFAULT_CLIP_TEMPLATES.excerpt,
-  fullTextTemplate: DEFAULT_CLIP_TEMPLATES.fullText,
-  textSelectionTemplate: DEFAULT_CLIP_TEMPLATES.textSelection
+  // Defaults must survive the same trimming as stored templates on re-read.
+  titleUrlTemplate: DEFAULT_CLIP_TEMPLATES.titleUrl.trim(),
+  excerptTemplate: DEFAULT_CLIP_TEMPLATES.excerpt.trim(),
+  fullTextTemplate: DEFAULT_CLIP_TEMPLATES.fullText.trim(),
+  textSelectionTemplate: DEFAULT_CLIP_TEMPLATES.textSelection.trim()
 };
 var DEFAULT_GLOBAL_SETTINGS = {
   useFaviconForIcon: false,
-  allowHttp: false,
   theme: THEMES.SYSTEM
 };
 function isProfileConnected(profile) {
-  if (!profile?.baseUrl) {
+  if (!isValidForumUrl(profile?.baseUrl)) {
     return false;
   }
   if (profile.authMethod === AUTH_METHODS.USER_API) {
@@ -358,21 +374,20 @@ async function readState() {
   const localData = await chrome.storage.local.get(null);
   const syncData = await chrome.storage.sync.get(null);
   const useFaviconForIcon = typeof syncData.useFaviconForIcon === "boolean" ? syncData.useFaviconForIcon : DEFAULT_GLOBAL_SETTINGS.useFaviconForIcon;
-  const allowHttp = typeof syncData.allowHttp === "boolean" ? syncData.allowHttp : DEFAULT_GLOBAL_SETTINGS.allowHttp;
   const theme = normalizeTheme(syncData.theme);
   if (Array.isArray(localData.profiles) && localData.profiles.length > 0) {
     const profiles = localData.profiles.map(normalizeProfile);
     const authMethodsChanged = profiles.some((profile, index) => profile.authMethod !== localData.profiles[index].authMethod);
     const activeProfileId = profiles.some((profile) => profile.id === localData.activeProfileId) ? localData.activeProfileId : profiles[0].id;
     const needsRepair = activeProfileId !== localData.activeProfileId || syncData.useFaviconForIcon === void 0 || syncData.theme !== theme || authMethodsChanged;
-    return { source: "local", syncData, profiles, activeProfileId, useFaviconForIcon, allowHttp, theme, needsRepair };
+    return { source: "local", syncData, profiles, activeProfileId, useFaviconForIcon, theme, needsRepair };
   }
   if (Array.isArray(syncData.profiles) && syncData.profiles.length > 0) {
     const profiles = syncData.profiles.map(normalizeProfile);
     const activeProfileId = profiles.some((profile) => profile.id === syncData.activeProfileId) ? syncData.activeProfileId : profiles[0].id;
-    return { source: "sync-migrate", syncData, profiles, activeProfileId, useFaviconForIcon, allowHttp, theme, needsRepair: true };
+    return { source: "sync-migrate", syncData, profiles, activeProfileId, useFaviconForIcon, theme, needsRepair: true };
   }
-  return { source: "legacy-migrate", syncData, profiles: null, activeProfileId: "", useFaviconForIcon, allowHttp, theme, needsRepair: true };
+  return { source: "legacy-migrate", syncData, profiles: null, activeProfileId: "", useFaviconForIcon, theme, needsRepair: true };
 }
 function getGlobalSettingsRepairs(syncData, useFaviconForIcon, theme) {
   const updates = {};
@@ -386,7 +401,7 @@ function getGlobalSettingsRepairs(syncData, useFaviconForIcon, theme) {
 }
 async function loadStateLocked() {
   const state = await readState();
-  const { useFaviconForIcon, allowHttp, theme } = state;
+  const { useFaviconForIcon, theme } = state;
   if (state.source === "local") {
     if (state.needsRepair) {
       await chrome.storage.local.set({
@@ -398,7 +413,7 @@ async function loadStateLocked() {
         await chrome.storage.sync.set(globalRepairs2);
       }
     }
-    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon, allowHttp, theme };
+    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon, theme };
   }
   if (state.source === "sync-migrate") {
     await chrome.storage.local.set({
@@ -410,7 +425,7 @@ async function loadStateLocked() {
     if (Object.keys(globalRepairs2).length > 0) {
       await chrome.storage.sync.set(globalRepairs2);
     }
-    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon, allowHttp, theme };
+    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon, theme };
   }
   const legacyProfile = createProfile({
     name: "Default",
@@ -431,12 +446,12 @@ async function loadStateLocked() {
   if (Object.keys(globalRepairs).length > 0) {
     await chrome.storage.sync.set(globalRepairs);
   }
-  return { profiles, activeProfileId, useFaviconForIcon, allowHttp, theme };
+  return { profiles, activeProfileId, useFaviconForIcon, theme };
 }
 async function loadState() {
   const state = await readState();
   if (state.profiles && !state.needsRepair) {
-    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon: state.useFaviconForIcon, allowHttp: state.allowHttp, theme: state.theme };
+    return { profiles: state.profiles, activeProfileId: state.activeProfileId, useFaviconForIcon: state.useFaviconForIcon, theme: state.theme };
   }
   return withProfilesLock(loadStateLocked);
 }
@@ -452,9 +467,6 @@ async function saveGlobalSettings(partial) {
   const updates = {};
   if (typeof partial.useFaviconForIcon === "boolean") {
     updates.useFaviconForIcon = partial.useFaviconForIcon;
-  }
-  if (typeof partial.allowHttp === "boolean") {
-    updates.allowHttp = partial.allowHttp;
   }
   if (typeof partial.theme === "string") {
     updates.theme = normalizeTheme(partial.theme);
@@ -486,38 +498,29 @@ async function withoutProfileIcon(profileId) {
   delete faviconCache[profileId];
   return faviconCache;
 }
-async function writeProfileUpdate(state, profileId, partial) {
-  const changedForum = Object.hasOwn(partial, "baseUrl") && normalizeBaseUrl(partial.baseUrl) !== state.profiles.find(({ id }) => id === profileId).baseUrl;
-  const updatedProfiles = state.profiles.map((profile) => {
-    if (profile.id !== profileId) {
-      return profile;
-    }
-    return normalizeProfile({
-      ...profile,
-      ...changedForum ? {
-        apiUsername: "",
-        apiKey: "",
-        userApiKey: "",
-        userApiClientId: "",
-        defaultCategoryId: "",
-        defaultTopicId: "",
-        defaultTags: ""
-      } : {},
-      ...partial,
-      id: profile.id
-    });
+async function writeProfileUpdate(state, profileId, partial, expected) {
+  const index = state.profiles.findIndex(({ id }) => id === profileId);
+  if (index === -1) throw new Error("Profile no longer exists.");
+  const current = state.profiles[index];
+  if (expected && Object.keys(DEFAULT_PROFILE).some((key) => current[key] !== expected[key])) {
+    throw new Error("This profile changed in another tab. Reload Settings before saving.");
+  }
+  const changedForum = Object.hasOwn(partial, "baseUrl") && normalizeBaseUrl(partial.baseUrl) !== current.baseUrl;
+  const saved = normalizeProfile({
+    ...current,
+    ...changedForum ? EMPTY_FORUM_FIELDS : {},
+    ...partial,
+    id: profileId
   });
-  const updates = { profiles: updatedProfiles };
+  const updates = { profiles: state.profiles.with(index, saved) };
   if (changedForum) updates.faviconCache = await withoutProfileIcon(profileId);
   await chrome.storage.local.set(updates);
+  return saved;
 }
-async function saveProfile(profileId, partial) {
-  await withProfilesLock(async () => {
+async function saveProfile(profileId, partial, expected) {
+  return withProfilesLock(async () => {
     const state = await loadStateLocked();
-    if (!state.profiles.some((profile) => profile.id === profileId)) {
-      throw new Error("Profile no longer exists.");
-    }
-    await writeProfileUpdate(state, profileId, partial);
+    return writeProfileUpdate(state, profileId, partial, expected);
   });
 }
 async function addProfile(partial = {}) {
@@ -593,11 +596,16 @@ function topicIdFromInput(value, baseUrl) {
 }
 
 // shared/discourse.js
+function forumRequest(baseUrl, path, options) {
+  if (!isValidForumUrl(baseUrl)) {
+    throw new Error("Enter a valid HTTPS forum address in Settings and reconnect.");
+  }
+  return fetch(`${baseUrl}${path}`, { ...options, redirect: "error" });
+}
 async function getTopicTitle(profile, topicId, signal) {
   const id = positiveId(topicId, "Topic ID");
-  const response = await fetch(`${profile.baseUrl}/t/${id}.json`, {
+  const response = await forumRequest(profile.baseUrl, `/t/${id}.json`, {
     headers: buildAuthHeaders(profile),
-    redirect: "error",
     signal
   });
   if (!response.ok) return "";
@@ -681,9 +689,8 @@ async function createPost({
   userApiClientId,
   payload
 }) {
-  const response = await fetch(`${baseUrl}/posts.json`, {
+  const response = await forumRequest(baseUrl, "/posts.json", {
     method: "POST",
-    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -708,9 +715,8 @@ async function testConnection({
   userApiKey,
   userApiClientId
 }) {
-  const response = await fetch(`${baseUrl}/session/current.json`, {
+  const response = await forumRequest(baseUrl, "/session/current.json", {
     method: "GET",
-    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -737,9 +743,8 @@ async function listCategories({
   userApiKey,
   userApiClientId
 }) {
-  const response = await fetch(`${baseUrl}/site.json`, {
+  const response = await forumRequest(baseUrl, "/site.json", {
     method: "GET",
-    redirect: "error",
     headers: {
       "Accept": "application/json",
       ...buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId })
@@ -771,9 +776,8 @@ async function listTags({
   userApiClientId,
   signal
 }) {
-  const response = await fetch(`${baseUrl}/tags.json`, {
+  const response = await forumRequest(baseUrl, "/tags.json", {
     method: "GET",
-    redirect: "error",
     signal,
     headers: {
       "Accept": "application/json",
@@ -810,9 +814,9 @@ async function listTags({
 async function checkUserApiVersion({ baseUrl }) {
   let response;
   try {
-    response = await fetch(`${baseUrl}/user-api-key/new`, { method: "HEAD", redirect: "error" });
+    response = await forumRequest(baseUrl, "/user-api-key/new", { method: "HEAD" });
   } catch (error) {
-    throw new Error(`Could not reach ${baseUrl}: ${error.message}`, { cause: error });
+    throw new Error(`Could not reach the forum: ${error.message}`, { cause: error });
   }
   if (response.status === 404) {
     throw new Error(
@@ -837,9 +841,8 @@ async function createUserApiDeviceRequest({
   publicKey,
   expiresInSeconds
 }) {
-  const response = await fetch(`${baseUrl}/user-api-key/device.json`, {
+  const response = await forumRequest(baseUrl, "/user-api-key/device.json", {
     method: "POST",
-    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       application_name: applicationName,
@@ -862,9 +865,8 @@ async function createUserApiDeviceRequest({
   return data;
 }
 async function pollUserApiDeviceRequest({ baseUrl, deviceCode }) {
-  const response = await fetch(`${baseUrl}/user-api-key/device/poll.json`, {
+  const response = await forumRequest(baseUrl, "/user-api-key/device/poll.json", {
     method: "POST",
-    redirect: "error",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ device_code: deviceCode })
   });
@@ -889,151 +891,14 @@ async function revokeUserApiKey({ baseUrl, userApiKey, userApiClientId }) {
   if (userApiClientId) {
     headers["User-Api-Client-Id"] = userApiClientId;
   }
-  const response = await fetch(`${baseUrl}/user-api-key/revoke`, {
+  const response = await forumRequest(baseUrl, "/user-api-key/revoke", {
     method: "POST",
-    redirect: "error",
     headers
   });
   if (!response.ok) {
     const errorMessage = await extractErrorMessage(response);
     throw new Error(actionableDiscourseError(response, errorMessage, "revocation"));
   }
-}
-
-// shared/favicon.js
-var CACHE_KEY = "faviconCache";
-var ICON_SIZES = [16, 32];
-function createCanvas(size) {
-  if (typeof OffscreenCanvas !== "undefined") {
-    return new OffscreenCanvas(size, size);
-  }
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  return canvas;
-}
-function getCanvasContext(canvas) {
-  return canvas.getContext("2d");
-}
-function isDecodableImageType(contentType) {
-  if (!contentType) {
-    return false;
-  }
-  const type = contentType.split(";")[0].trim().toLowerCase();
-  if (!type.startsWith("image/")) {
-    return false;
-  }
-  return type !== "image/svg+xml";
-}
-function isUsableImageBlob(blob) {
-  return Boolean(blob) && blob.size > 0 && isDecodableImageType(blob.type);
-}
-async function loadImageFromBlob(blob) {
-  return createImageBitmap(blob);
-}
-async function blobToImageDataMap(blob) {
-  const img = await loadImageFromBlob(blob);
-  const imageDataMap = {};
-  ICON_SIZES.forEach((size) => {
-    const canvas = createCanvas(size);
-    const ctx = getCanvasContext(canvas);
-    ctx.clearRect(0, 0, size, size);
-    ctx.drawImage(img, 0, 0, size, size);
-    imageDataMap[size] = ctx.getImageData(0, 0, size, size);
-  });
-  return imageDataMap;
-}
-async function dataUrlToImageDataMap(dataUrl) {
-  const response = await fetch(dataUrl);
-  const blob = await response.blob();
-  return blobToImageDataMap(blob);
-}
-function restoreDefaultIcon() {
-  const icons = chrome.runtime.getManifest().action.default_icon;
-  const path = Object.fromEntries(Object.entries(icons).map(([size, file]) => [size, `/${file}`]));
-  return chrome.action.setIcon({ path });
-}
-async function getCachedDataUrl(profile) {
-  const data = await chrome.storage.local.get(CACHE_KEY);
-  const entry = data[CACHE_KEY]?.[profile.id];
-  return entry?.baseUrl === profile.baseUrl ? entry.dataUrl : void 0;
-}
-async function fetchFaviconBlob(baseUrl) {
-  const normalized = baseUrl.replace(/\/+$/, "");
-  const faviconUrl = `${normalized}/favicon.ico`;
-  try {
-    const response = await fetch(faviconUrl, { redirect: "error" });
-    if (response.ok && isDecodableImageType(response.headers.get("content-type"))) {
-      const blob = await response.blob();
-      if (isUsableImageBlob(blob)) {
-        return blob;
-      }
-    }
-  } catch {
-  }
-  try {
-    const response = await fetch(normalized, { redirect: "error" });
-    if (!response.ok) return null;
-    const html = await response.text();
-    const match = html.match(/<link[^>]*rel=["'][^"']*\bicon\b[^"']*["'][^>]*>/i);
-    if (!match) return null;
-    const hrefMatch = match[0].match(/href=["']([^"']+)["']/i);
-    if (!hrefMatch) return null;
-    const href = hrefMatch[1];
-    const iconUrl = new URL(href, `${normalized}/`);
-    if (iconUrl.origin !== new URL(normalized).origin) return null;
-    const iconResponse = await fetch(iconUrl, { redirect: "error" });
-    if (!iconResponse.ok) return null;
-    if (!isDecodableImageType(iconResponse.headers.get("content-type"))) return null;
-    const iconBlob = await iconResponse.blob();
-    return isUsableImageBlob(iconBlob) ? iconBlob : null;
-  } catch {
-    return null;
-  }
-}
-async function blobToDataUrl(blob) {
-  const buffer = await blob.arrayBuffer();
-  const bytes = new Uint8Array(buffer);
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 32768) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  }
-  const base64 = btoa(binary);
-  const mimeType = blob.type || "image/png";
-  return `data:${mimeType};base64,${base64}`;
-}
-async function updateActionIconForProfile(profile, useFavicon, allowHttp = false) {
-  if (!isProfileConnected(profile)) {
-    await restoreDefaultIcon();
-    await chrome.action.setTitle({ title: "Clip To Discourse - copy Markdown or connect a forum" });
-    return;
-  }
-  await chrome.action.setTitle({ title: "Clip To Discourse" });
-  if (!useFavicon || /^http:/i.test(profile.baseUrl) && !allowHttp) {
-    return restoreDefaultIcon();
-  }
-  const cachedDataUrl = await getCachedDataUrl(profile);
-  if (cachedDataUrl) {
-    try {
-      const imageData2 = await dataUrlToImageDataMap(cachedDataUrl);
-      await chrome.action.setIcon({ imageData: imageData2 });
-      return;
-    } catch {
-    }
-  }
-  const blob = await fetchFaviconBlob(profile.baseUrl);
-  if (!blob) {
-    return restoreDefaultIcon();
-  }
-  let imageData;
-  try {
-    imageData = await blobToImageDataMap(blob);
-  } catch {
-    return restoreDefaultIcon();
-  }
-  await chrome.action.setIcon({ imageData });
-  const dataUrl = await blobToDataUrl(blob);
-  await cacheProfileIcon(profile, dataUrl);
 }
 
 export {
@@ -1047,12 +912,16 @@ export {
   fallbackTitle,
   applyTitleTemplate,
   buildMarkdown,
+  isValidForumUrl,
   withStorageLock,
   applyTheme,
+  EMPTY_FORUM_FIELDS,
   isProfileConnected,
+  normalizeBaseUrl,
   getSettingsState,
   saveGlobalSettings,
   setActiveProfile,
+  cacheProfileIcon,
   saveProfile,
   addProfile,
   duplicateProfile,
@@ -1067,6 +936,5 @@ export {
   checkUserApiVersion,
   createUserApiDeviceRequest,
   pollUserApiDeviceRequest,
-  revokeUserApiKey,
-  updateActionIconForProfile
+  revokeUserApiKey
 };

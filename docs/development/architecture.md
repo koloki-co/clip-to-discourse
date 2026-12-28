@@ -58,7 +58,7 @@ Responses are converted to specific, actionable errors before the UI displays th
 
 Profiles, their active identifier, and credentials are held in `chrome.storage.local`. They stay on the current browser device and are not synchronised through the user's browser account. `shared/settings.js` normalizes profiles, migrates pre-profile and pre-local-storage layouts, and serializes profile read-modify-write operations with the Web Locks API when available.
 
-The toolbar favicon setting, HTTP development opt-in and theme choice live in `chrome.storage.sync`. Favicon data is cached locally against a profile ID and forum address. Changing the forum or deleting the profile clears its cached icon. A partial update to a different forum must never inherit the previous site's credentials, category, topic or tags.
+The toolbar favicon setting and theme choice live in `chrome.storage.sync`. Favicon data is cached locally against a profile ID and forum address. Changing the forum or deleting the profile clears its cached icon. A partial update to a different forum must never inherit the previous site's credentials, category, topic or tags.
 
 `shared/recent.js` keeps five destination IDs and fingerprints of 50 exact source URLs per connection in `chrome.storage.session`. Only successful posts add entries. Drafts stay in the popup and are discarded when switching profiles or closing it.
 
@@ -66,7 +66,7 @@ The toolbar favicon setting, HTTP development opt-in and theme choice live in `c
 
 The extension has `activeTab` and `scripting` permissions so a user opening the popup can clip the current page without permanent access to every site. Access to a Discourse instance is requested as optional host permission from the options page when the user saves, tests, or authorizes that profile.
 
-HTTPS is required by default. A user must explicitly enable the advanced HTTP option before the extension accepts a plaintext base URL. Every network request must remain limited to the selected Discourse instance, except for the page-read injection that remains in the active tab.
+All builds require HTTPS for the destination forum. `shared/forum-url.js` validates addresses in Settings, when checking saved profiles and before each Discourse API request. The manifest limits optional host access to HTTPS. API and icon requests reject redirects. Older HTTP profiles remain available for editing, but the extension ignores the old opt-in and never upgrades an address or transfers its keys automatically. The source page can still use HTTP.
 
 ## User API Authorization
 

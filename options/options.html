@@ -6,7 +6,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Clip to Discourse Settings</title>
+    <title>Clip To Discourse Settings</title>
     <link rel="stylesheet" href="../shared/theme.css" />
     <link rel="stylesheet" href="options.css" />
   </head>
@@ -17,13 +17,19 @@
         <div class="brand">
           <img class="brand-mark" src="../assets/images/clip-to-discourse-logo-128.png" alt="" />
           <div class="brand-copy">
-            <h1>Clip to Discourse Settings</h1>
-            <p>Connect your Discourse instance and set defaults.</p>
+            <h1>Clip To Discourse Settings</h1>
+            <p>Your browser sends clips directly to your Discourse forum. There is no Clip To Discourse server. The extension sends no data to Koloki.</p>
           </div>
+        </div>
+        <div class="header-actions">
+          <!-- The form's live region announces the same message once. -->
+          <span id="headerStatus" class="status" aria-hidden="true"></span>
+          <button class="primary save-settings" type="submit" form="settings-form" disabled>Save Settings</button>
         </div>
       </header>
 
-      <form id="settings-form" class="settings-layout">
+      <!-- Validate forum fields only when saving a profile, not a global preference. -->
+      <form id="settings-form" class="settings-layout" novalidate>
         <aside class="settings-sidebar">
           <section class="sidebar-section">
             <h2>Profiles</h2>
@@ -99,18 +105,11 @@
 
         <section class="section workspace-section">
           <h2>Connection</h2>
-          <label>
-            Discourse BaseURL
-            <input id="baseUrl" name="baseUrl" type="url" placeholder="https://forum.example.com" required />
-            <span id="baseUrlError" class="error"></span>
+          <label for="baseUrl">
+            Forum address (HTTPS)
+            <input id="baseUrl" name="baseUrl" type="url" placeholder="https://forum.example.com" aria-describedby="baseUrlError" required />
           </label>
-          <p id="httpWarning" class="hint http-warning hidden" role="alert">
-            HTTP connections send credentials in plaintext. Only use this for local development or trusted intranet instances.
-          </p>
-          <label class="checkbox allow-http-toggle hidden">
-            <input id="allowHttp" name="allowHttp" type="checkbox" />
-            Allow HTTP connections (advanced)
-          </label>
+          <span id="baseUrlError" class="error" aria-live="polite"></span>
           <input id="authMethod" name="authMethod" type="hidden" value="user_api" />
 
           <div class="auth-tabs" role="tablist" aria-label="Authentication methods">
@@ -255,9 +254,9 @@
 
         <div class="actions workspace-actions">
           <button class="secondary" type="button" id="testConnection">Test Connection</button>
-          <button class="primary" type="submit">Save Settings</button>
+          <button class="primary save-settings" type="submit" disabled>Save Settings</button>
+          <span id="status" class="status" role="status"></span>
         </div>
-        <p id="status" class="status" role="status"></p>
         </div>
       </form>
     </main>

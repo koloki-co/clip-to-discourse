@@ -51,7 +51,6 @@ let useFaviconForIcon = false;
 // scripting injection on submit was duplicating work.
 let cachedPageInfo = null;
 let categoriesLoadedForProfileId = "";
-let allowHttp = false;
 let busy = false;
 // Keep edits in this popup only, separate for each style. Discard all
 // drafts on a profile switch so a private note cannot follow the user.
@@ -64,9 +63,6 @@ const resetTagSuggestions = attachTagAutocomplete({
   getTags(signal) {
     if (!isProfileConnected(currentProfile)) {
       throw new Error("Connect a profile to load tag suggestions, or enter tags manually.");
-    }
-    if (/^http:/i.test(currentProfile.baseUrl) && !allowHttp) {
-      throw new Error("Enable Allow HTTP in Settings to load tags from this site, or enter tags manually.");
     }
     return listTags({ ...currentProfile, signal });
   }
@@ -105,7 +101,6 @@ function updateTopicTitle() {
   topicStatus.textContent = "";
   if (topicField.classList.contains("hidden") || !topicInput.value.trim() || !isProfileConnected(currentProfile)) return;
   const profile = currentProfile;
-  if (/^http:/i.test(profile.baseUrl) && !allowHttp) return;
   let id;
   try {
     id = topicIdFromInput(topicInput.value, profile.baseUrl);
@@ -167,10 +162,6 @@ async function refreshRecent() {
 
 async function loadCategories() {
   if (!isProfileConnected(currentProfile) || categoriesLoadedForProfileId === currentProfile.id) {
-    return;
-  }
-  if (/^http:/i.test(currentProfile.baseUrl) && !allowHttp) {
-    categoryStatus.textContent = "HTTP is disabled. Use HTTPS or check Settings.";
     return;
   }
 
@@ -336,7 +327,7 @@ async function showPreview() {
 // The action icon is cosmetic; never let it break the clip form.
 async function refreshActionIcon() {
   try {
-    await updateActionIconForProfile(currentProfile, useFaviconForIcon, allowHttp);
+    await updateActionIconForProfile(currentProfile, useFaviconForIcon);
   } catch (error) {
     console.error("Failed to update action icon:", error);
   }
@@ -397,9 +388,6 @@ async function finishClip(copyOnly) {
       return;
     }
     if (!isProfileConnected(currentProfile)) throw new Error("Connect a forum in Settings to post.");
-    if (/^http:/i.test(currentProfile.baseUrl) && !allowHttp) {
-      throw new Error("HTTP is disabled. Use HTTPS or check Settings.");
-    }
     const destination = getSelectedValue("destination");
     const isNew = destination === DESTINATIONS.NEW_TOPIC;
     if (isNew && !draft.title.trim()) throw new Error("Enter a topic title in the preview.");
@@ -487,7 +475,6 @@ async function loadSettings() {
   activeProfileId = state.activeProfileId;
   currentProfile = state.activeProfile;
   useFaviconForIcon = state.useFaviconForIcon;
-  allowHttp = state.allowHttp;
   categoriesLoadedForProfileId = "";
   categoryStatus.textContent = "";
   setCategoryOptions([], currentProfile.defaultCategoryId || "");
@@ -499,6 +486,9 @@ async function loadSettings() {
   applyProfileDefaults(currentProfile);
   const connected = isProfileConnected(currentProfile);
   connectionRequired.classList.toggle("hidden", connected);
+  connectionRequired.querySelector(".connect-button").textContent = /^http:/i.test(currentProfile.baseUrl)
+    ? "Reconnect this forum over HTTPS in Settings"
+    : "Connect a forum";
   form.classList.remove("hidden");
   document.getElementById("profile-section").classList.toggle("hidden", !connected && profiles.length === 1);
   document.getElementById("destination-section").classList.toggle("hidden", !connected);

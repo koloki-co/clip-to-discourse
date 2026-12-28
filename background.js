@@ -34,10 +34,7 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
     return;
   }
   try {
-    const { activeProfile, allowHttp } = await getSettingsState();
-    if (/^http:/i.test(activeProfile.baseUrl) && !allowHttp) {
-      throw new Error("HTTP is disabled. Use HTTPS or check Settings.");
-    }
+    const { activeProfile } = await getSettingsState();
     await clipTabWithProfileDefaults(tab, activeProfile);
     await showClipResultBadge(tab.id, BADGE_SUCCESS);
   } catch {
@@ -67,7 +64,7 @@ async function createContextMenus() {
 
 async function refreshActionIcon() {
   const state = await getSettingsState();
-  await updateActionIconForProfile(state.activeProfile, state.useFaviconForIcon, state.allowHttp);
+  await updateActionIconForProfile(state.activeProfile, state.useFaviconForIcon);
 }
 
 // Handle context menu clicks by opening the popup

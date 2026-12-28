@@ -18,7 +18,6 @@ test("persists an explicit theme and applies it to the popup", async ({
     profiles: [profile],
     activeProfileId: profile.id,
     useFaviconForIcon: false,
-    allowHttp: true,
     theme: "system"
   });
 
@@ -54,7 +53,6 @@ test("updates an open System-themed page when the OS preference changes", async 
     profiles: [profile],
     activeProfileId: profile.id,
     useFaviconForIcon: false,
-    allowHttp: true,
     theme: "system"
   });
 

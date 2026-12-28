@@ -53,7 +53,7 @@ test("keeps edits across style switches, warns about truncation and posts the pr
   extension, fixtureSite, page, mockDiscourse
 }) => {
   const profile = connectedAdminProfile({ baseUrl: mockDiscourse.baseUrl });
-  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, allowHttp: true });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id });
   await page.goto(fixtureSite.url);
   const popup = await extension.triggerAction(page);
   await popup.locator("summary").click();
@@ -86,7 +86,6 @@ test("posts only the selected text and source metadata using the default templat
   await extension.setStorage({
     profiles: [profile],
     activeProfileId: profile.id,
-    allowHttp: true,
     useFaviconForIcon: false
   });
   await page.goto(fixtureSite.url);
@@ -117,7 +116,7 @@ test("offers a whole post and featured link only with a matching source and cate
   extension, fixtureSite, page, mockDiscourse
 }) => {
   const profile = connectedAdminProfile({ baseUrl: mockDiscourse.baseUrl });
-  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, allowHttp: true });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id });
   const source = new URL("/community/t/a-topic/123/7", fixtureSite.url);
   await page.goto(source.href);
   await page.setContent(`<title>Research notes</title><article data-post-id="421">
@@ -165,7 +164,7 @@ test("offers tag completions for the last comma-separated tag", async ({ extensi
     baseUrl: mockDiscourse.baseUrl,
     overrides: { defaultCategoryId: "1", defaultTags: "research" }
   });
-  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id, allowHttp: true });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id });
   await page.goto(fixtureSite.url);
   const popup = await extension.triggerAction(page);
   const tags = popup.getByLabel("Tags (optional)");
@@ -203,8 +202,7 @@ test("posts every clip style to the configured Discourse endpoint", async ({
   await extension.setStorage({
     profiles: [profile],
     activeProfileId: profile.id,
-    useFaviconForIcon: false,
-    allowHttp: true
+    useFaviconForIcon: false
   });
   await page.goto(fixtureSite.url);
   await selectFixtureText(page);
@@ -259,7 +257,6 @@ test("switches profile, persists it, and posts a reply with that profile", async
   await extension.setStorage({
     profiles: [profileA, profileB],
     activeProfileId: profileA.id,
-    allowHttp: true,
     useFaviconForIcon: false
   });
   await page.goto(fixtureSite.url);

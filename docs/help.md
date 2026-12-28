@@ -19,6 +19,8 @@ Try an ordinary article in a browser tab. Browser settings, extension stores, so
 
 Use the final HTTPS address in your browser after redirects, including any forum subdirectory. Check browser site access for that host. In Settings choose **Check site support**. Keep the Settings tab open until approval completes.
 
+If your saved address starts with `http://`, ask your forum administrator for its HTTPS address. Revoke the old key on the forum or ask the administrator to revoke it. Enter the new address in Settings, authorise again and choose your posting defaults. Changing the address clears the old credentials and destinations from the form. You can still clip HTTP pages and use **Copy Markdown** without connecting.
+
 The forum administrator may need to allow your group to use User API keys with read and write scopes. Older sites may need the redirect URL under **Authorization details**. If User API is unavailable, ask for a restricted, single-user key and enter it with its username under **Admin API Key**. Avoid global administrator keys. Use **Test Connection** to check the account.
 
 ## The destination is missing

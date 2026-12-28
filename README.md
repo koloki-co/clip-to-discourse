@@ -15,16 +15,16 @@ Use desktop Chrome 127+, Brave or Microsoft Edge. The [installation guide](https
 
 1. Highlight the first sentence of this README and open the extension. It selects **Text selection** for you.
 2. Open **Preview, edit or add a note**. Type `Try this with our reading group.` and choose **Copy Markdown**. Paste into an editor to see the note, page title, link and selection.
-3. To publish directly, open **Settings**, enter your forum address and choose **Authorize Clip To Discourse** under **User API**. Approve access on your forum. You need an account that can post there.
+3. To publish directly, open **Settings**, enter your forum's HTTPS address and choose **Authorize Clip To Discourse** under **User API**. Approve access on your forum. You need an account that can post there.
 4. Reopen the extension on a page. For a new topic choose a category and optional tags. For a reply, choose **Append to existing topic** and paste a topic link. Check the destination and press **Clip**.
 
 Use `Ctrl+Shift+K` to open the popup. `Ctrl+Shift+L` posts immediately with a configured **Title + URL** profile. On macOS use `Command` instead of `Ctrl`. See [profiles, templates and shortcuts](https://clip.koloki.co/recipes/).
 
 ## Privacy
 
-Clip To Discourse reads the active page when you invoke it. Markdown conversion happens in your browser. Copying writes to the system clipboard. Posting sends the clip and credentials directly to the forum you choose. [Koloki](https://koloki.co) runs no relay and receives no usage analytics.
+**There is no Clip To Discourse server.** The extension has no mechanism for sending data back to [Koloki](https://koloki.co). It reads the active page when you invoke it and converts the content to Markdown in your browser. Copying writes to your clipboard. When you post, your browser sends the clip and credentials directly to the Discourse forum you choose.
 
-Profiles and keys stay in local extension storage. Recent topic IDs and fingerprints of clipped URLs last for the browser session. Your browser may sync the theme, toolbar icon preference and advanced HTTP option. [Read the privacy policy](https://clip.koloki.co/privacy/) for site requests, retention and how to clear your data.
+Profiles and keys stay in local extension storage. Recent topic IDs and fingerprints of clipped URLs last for the browser session. Your browser may sync the theme and toolbar icon preference. [Read the privacy policy](https://clip.koloki.co/privacy/) for site requests, retention and how to clear your data.
 
 ## Help and development
 

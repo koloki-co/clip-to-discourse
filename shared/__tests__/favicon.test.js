@@ -148,9 +148,10 @@ describe("updateActionIconForProfile", () => {
     expect(action.setIcon).toHaveBeenCalledWith(defaultIcon);
   });
 
-  it("keeps favicon requests on the configured site and respects the HTTP preference", async () => {
+  it("only fetches icons from the configured HTTPS forum, even with a stale cache", async () => {
     await updateActionIconForProfile({ ...profile, baseUrl: "HTTP://forum.example.com" }, true);
     expect(fetchMock).not.toHaveBeenCalled();
+    cache[profile.id] = { baseUrl: profile.baseUrl, dataUrl: "http://forum.example.com/favicon.ico" };
     fetchMock.mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({
       ok: true, text: async () => '<link rel="icon" href="https://cdn.example.com/favicon.png">'
     });

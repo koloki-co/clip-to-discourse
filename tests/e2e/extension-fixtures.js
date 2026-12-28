@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { startFixtureSite, startMockDiscourse } from "./mock-discourse.js";
+import { mockForumSpki, startFixtureSite, startMockDiscourse } from "./mock-discourse.js";
 
 const execFileAsync = promisify(execFile);
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -34,11 +34,11 @@ async function createTestExtension() {
     const manifestPath = path.join(extensionDir, "manifest.json");
     const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
     const optionalHosts = manifest.optional_host_permissions ?? [];
-    if (manifest.host_permissions?.length || !optionalHosts.includes("http://*/*") || !optionalHosts.includes("https://*/*")) {
-      throw new Error("Expected production host access to remain optional");
+    if (manifest.host_permissions?.length || optionalHosts.length !== 1 || optionalHosts[0] !== "https://*/*") {
+      throw new Error("Expected only optional HTTPS host access in the package");
     }
     // Headless Chromium cannot accept extension host-access prompts. Pregrant only the mock API host.
-    manifest.host_permissions = ["http://127.0.0.1/*"];
+    manifest.host_permissions = ["https://127.0.0.1/*"];
     await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
     return extensionDir;
   } catch (error) {
@@ -63,6 +63,7 @@ export const test = base.extend({
         executablePath: process.env.CLIP_TEST_BROWSER || undefined,
         headless: true,
         args: [
+          `--ignore-certificate-errors-spki-list=${mockForumSpki}`,
           `--disable-extensions-except=${extensionDir}`,
           `--load-extension=${extensionDir}`
         ]
@@ -118,14 +119,11 @@ export const test = base.extend({
         popupUrl: `chrome-extension://${extensionId}/popup/popup.html`,
         async setStorage(state) {
           await serviceWorker.evaluate(async (nextState) => {
-            const { allowHttp, theme, useFaviconForIcon, ...localState } = nextState;
+            const { theme, useFaviconForIcon, ...localState } = nextState;
             await chrome.storage.local.set(localState);
             const globalState = {};
             if (typeof useFaviconForIcon === "boolean") {
               globalState.useFaviconForIcon = useFaviconForIcon;
-            }
-            if (typeof allowHttp === "boolean") {
-              globalState.allowHttp = allowHttp;
             }
             if (typeof theme === "string") {
               globalState.theme = theme;

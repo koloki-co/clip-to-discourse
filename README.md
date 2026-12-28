@@ -5,7 +5,9 @@
 
 Save a link, article or selection as a Discourse topic or reply. You can also copy the Markdown without connecting an account.
 
-**[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi)** · [clip.koloki.co](https://clip.koloki.co/) · [Recipes](https://clip.koloki.co/recipes/) · [Troubleshooting](https://clip.koloki.co/help/)
+[<img src="docs/images/chrome-web-store-badge.png" alt="Available in the Chrome Web Store" width="204">](https://chromewebstore.google.com/detail/clip-to-discourse/copdhiejkkdblhdcdjapcoalldkondhi)
+
+[clip.koloki.co](https://clip.koloki.co/) · [Recipes](https://clip.koloki.co/recipes/) · [Troubleshooting](https://clip.koloki.co/help/)
 
 Use desktop Chrome 127+, Brave or Microsoft Edge. The [installation guide](https://clip.koloki.co/install/) covers the store and the [GitHub release ZIP](https://github.com/koloki-co/clip-to-discourse/releases/latest).
 

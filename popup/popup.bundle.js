@@ -1,12 +1,12 @@
 import {
   attachTagAutocomplete
-} from "../chunks/chunk-PHZ7LCVI.js";
+} from "../chunks/chunk-TEQS2OTO.js";
 import {
   clearRecent,
   recentClips,
   rememberClip,
   updateActionIconForProfile
-} from "../chunks/chunk-YUZ6A6LH.js";
+} from "../chunks/chunk-ODJW3HXH.js";
 import {
   CLIP_STYLES,
   DESTINATIONS,
@@ -27,7 +27,7 @@ import {
   positiveId,
   setActiveProfile,
   topicIdFromInput
-} from "../chunks/chunk-GMWFHRL4.js";
+} from "../chunks/chunk-2THH7FID.js";
 import "../chunks/chunk-YLVDSGH3.js";
 
 // popup/draft.js

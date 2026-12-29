@@ -41,8 +41,5 @@ Work in this order. Prepare public changes locally and get Marcus's approval bef
 
 ## Technical Debt And Maintenance
 
-### Code Quality
-- [ ] **R46 - Make connection errors consistent across the popup and Settings**. HTTP responses already use the shared Discourse error formatter; give network failures and unreadable responses actionable messages too.
-
 ### Performance
 - [ ] **R51 - Measure template rendering during clipping**. Cache parsed templates only if profiling shows a measurable benefit for realistic profile templates.

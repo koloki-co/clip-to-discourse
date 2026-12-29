@@ -375,6 +375,40 @@ describe("integration", () => {
     })).rejects.toThrow("unexpected tag response");
   });
 
+  it("explains network failures for every forum request", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    const profile = { baseUrl: "https://forum.example.com", userApiKey: "test-only", deviceCode: "device" };
+    for (const request of [checkUserApiVersion, createUserApiDeviceRequest, pollUserApiDeviceRequest,
+      revokeUserApiKey, testConnection, listCategories, listTags, createPost]) {
+      const error = await request(profile).catch((caught) => caught);
+      expect(error.message).toMatch(/Could not reach the forum\. Check your network connection and the Base URL/);
+      expect(error.message).not.toMatch(/Failed to fetch/);
+      expect(error.cause).toBeInstanceOf(TypeError);
+    }
+  });
+
+  it("passes cancellation through unchanged", async () => {
+    const abort = new DOMException("The operation was aborted.", "AbortError");
+    vi.stubGlobal("fetch", vi.fn(async () => { throw abort; }));
+    await expect(listTags({ baseUrl: "https://forum.example.com", userApiKey: "test-only" }))
+      .rejects.toBe(abort);
+  });
+
+  it("explains unreadable successful responses", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true,
+      json: async () => { throw new SyntaxError("Unexpected token '<'"); }
+    })));
+    const profile = { baseUrl: "https://forum.example.com", userApiKey: "test-only", deviceCode: "device" };
+    for (const [request, context] of [[listCategories, "category loading"], [listTags, "tag loading"],
+      [createUserApiDeviceRequest, "authorization"], [pollUserApiDeviceRequest, "authorization polling"]]) {
+      const error = await request(profile).catch((caught) => caught);
+      expect(error.message).toBe(`Discourse returned a response that could not be read during ${context}. `
+        + "Check that the Base URL points to the forum itself, not a login page or proxy, and try again.");
+      expect(error.cause).toBeInstanceOf(SyntaxError);
+    }
+  });
+
   it("returns an empty username when the response shape is unexpected", async () => {
     const fetchMock = vi.fn(async () => ({
       ok: true,

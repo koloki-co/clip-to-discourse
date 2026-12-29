@@ -596,11 +596,29 @@ function topicIdFromInput(value, baseUrl) {
 }
 
 // shared/discourse.js
-function forumRequest(baseUrl, path, options) {
+async function forumRequest(baseUrl, path, options) {
   if (!isValidForumUrl(baseUrl)) {
     throw new Error("Enter a valid HTTPS forum address in Settings and reconnect.");
   }
-  return fetch(`${baseUrl}${path}`, { ...options, redirect: "error" });
+  try {
+    return await fetch(`${baseUrl}${path}`, { ...options, redirect: "error" });
+  } catch (error) {
+    if (error?.name === "AbortError") throw error;
+    throw new Error(
+      "Could not reach the forum. Check your network connection and the Base URL in Settings. If the address is correct, the site may be offline, blocking the request or redirecting it.",
+      { cause: error }
+    );
+  }
+}
+async function readJson(response, context) {
+  try {
+    return await response.json();
+  } catch (error) {
+    throw new Error(
+      `Discourse returned a response that could not be read during ${context}. Check that the Base URL points to the forum itself, not a login page or proxy, and try again.`,
+      { cause: error }
+    );
+  }
 }
 async function getTopicTitle(profile, topicId, signal) {
   const id = positiveId(topicId, "Topic ID");
@@ -754,7 +772,7 @@ async function listCategories({
     const errorMessage = await extractErrorMessage(response);
     throw new Error(actionableDiscourseError(response, errorMessage, "category loading"));
   }
-  const data = await response.json();
+  const data = await readJson(response, "category loading");
   const categories = Array.isArray(data.categories) ? data.categories : data.category_list?.categories;
   if (!Array.isArray(categories)) {
     throw new Error("Discourse returned an unexpected category response. The site may need to be updated.");
@@ -788,7 +806,7 @@ async function listTags({
     const errorMessage = await extractErrorMessage(response);
     throw new Error(actionableDiscourseError(response, errorMessage, "tag loading"));
   }
-  const data = await response.json();
+  const data = await readJson(response, "tag loading");
   if (!Array.isArray(data?.tags)) {
     throw new Error("Discourse returned an unexpected tag response. The site may need to be updated.");
   }
@@ -812,12 +830,7 @@ async function listTags({
   return Array.from(countByName.entries()).sort(([leftName, leftCount], [rightName, rightCount]) => rightCount - leftCount || leftName.localeCompare(rightName)).map(([name]) => name);
 }
 async function checkUserApiVersion({ baseUrl }) {
-  let response;
-  try {
-    response = await forumRequest(baseUrl, "/user-api-key/new", { method: "HEAD" });
-  } catch (error) {
-    throw new Error(`Could not reach the forum: ${error.message}`, { cause: error });
-  }
+  const response = await forumRequest(baseUrl, "/user-api-key/new", { method: "HEAD" });
   if (response.status === 404) {
     throw new Error(
       "This Discourse instance does not support the User API key flow. Use an Admin API key instead."
@@ -858,7 +871,7 @@ async function createUserApiDeviceRequest({
     const errorMessage = await extractErrorMessage(response);
     throw new Error(actionableDiscourseError(response, errorMessage, "authorization"));
   }
-  const data = await response.json();
+  const data = await readJson(response, "authorization");
   if (!data.device_code || !data.user_code || !data.verification_uri) {
     throw new Error("Discourse returned an incomplete device authorization response.");
   }
@@ -874,7 +887,7 @@ async function pollUserApiDeviceRequest({ baseUrl, deviceCode }) {
     const errorMessage = await extractErrorMessage(response);
     throw new Error(actionableDiscourseError(response, errorMessage, "authorization polling"));
   }
-  const data = await response.json();
+  const data = await readJson(response, "authorization polling");
   if (!data.status) {
     throw new Error("Discourse returned an incomplete authorization status.");
   }

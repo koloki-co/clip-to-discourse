@@ -1,7 +1,7 @@
 import {
   rememberClip,
   updateActionIconForProfile
-} from "./chunks/chunk-SXZNCWOY.js";
+} from "./chunks/chunk-KFTC7RXY.js";
 import {
   CLIP_STYLES,
   DESTINATIONS,
@@ -15,7 +15,7 @@ import {
   normalizeTitle,
   parseTags,
   positiveId
-} from "./chunks/chunk-4DI5V7YN.js";
+} from "./chunks/chunk-U3P63OR3.js";
 import "./chunks/chunk-YLVDSGH3.js";
 
 // shared/clip.js

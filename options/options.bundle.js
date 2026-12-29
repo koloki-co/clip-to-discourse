@@ -1,11 +1,12 @@
 import {
   attachTagAutocomplete
-} from "../chunks/chunk-VTFWFOKG.js";
+} from "../chunks/chunk-7HBQMNLG.js";
 import {
   AUTH_METHODS,
   CLIP_STYLES,
   DESTINATIONS,
   EMPTY_FORUM_FIELDS,
+  TransientForumError,
   addProfile,
   applyTheme,
   checkUserApiVersion,
@@ -25,7 +26,7 @@ import {
   setActiveProfile,
   testConnection,
   topicIdFromInput
-} from "../chunks/chunk-4DI5V7YN.js";
+} from "../chunks/chunk-U3P63OR3.js";
 import "../chunks/chunk-YLVDSGH3.js";
 
 // shared/user-api-crypto.js
@@ -519,6 +520,13 @@ async function handleThemeChange() {
     updateSaveButtons();
   }
 }
+async function verifiedUsername(credentials) {
+  const { username } = await testConnection(credentials);
+  if (!username) {
+    throw new Error("The forum did not confirm your account. Check the credentials for this profile.");
+  }
+  return username;
+}
 async function handleTestConnection() {
   if (!validateFields()) {
     setStatus("Fix the highlighted fields and try again.", true);
@@ -530,14 +538,13 @@ async function handleTestConnection() {
     return;
   }
   setBusy(true);
+  setUserApiStatus("");
   setStatus("Testing connection...");
   try {
     const credentials = activeProfileCredentials();
     await ensureHostPermission(credentials.baseUrl);
-    const result = await testConnection(credentials);
-    setStatus(
-      result.username ? `Connection successful \u2014 authenticated as @${result.username}.` : "Connection successful."
-    );
+    const username = await verifiedUsername(credentials);
+    setStatus(`Connection successful - authenticated as @${username}.`);
   } catch (error) {
     setStatus(error.message || "Connection failed.", true);
   } finally {
@@ -584,6 +591,37 @@ async function handleCheckUserApiSupport() {
     setBusy(false);
   }
 }
+async function waitForDeviceApproval(baseUrl, deviceRequest) {
+  const instructions = "Complete authorization in the Discourse window. This page will update automatically.";
+  setUserApiStatus(instructions);
+  const deadline = Date.now() + (deviceRequest.expires_in ?? 600) * 1e3;
+  let interval = Math.max(deviceRequest.interval ?? 5, 1) * 1e3;
+  let lastError;
+  while (Date.now() < deadline) {
+    await wait(Math.min(interval, deadline - Date.now()));
+    if (Date.now() >= deadline) break;
+    let result;
+    try {
+      result = await pollUserApiDeviceRequest({ baseUrl, deviceCode: deviceRequest.device_code });
+    } catch (error) {
+      if (!(error instanceof TransientForumError)) throw error;
+      if (!lastError) setUserApiStatus("Waiting for the forum to respond. Retrying automatically.");
+      lastError = error;
+      continue;
+    }
+    if (result.status === "authorized") return result.payload;
+    if (result.status === "access_denied") throw new Error("Authorization was denied in Discourse.");
+    if (result.status === "expired_token") throw new Error("Authorization expired. Try again.");
+    if (result.status === "slow_down") {
+      if (interval < 3e4) interval = Math.min(interval * 2, 3e4);
+    } else if (result.status !== "authorization_pending") {
+      throw new Error("Discourse returned an unexpected authorization status. Try authorizing again.");
+    }
+    if (lastError) setUserApiStatus(instructions);
+    lastError = void 0;
+  }
+  throw lastError ?? new Error("Authorization timed out. Try again.");
+}
 async function handleConnectUserApi() {
   clearErrors();
   setUserApiStatus("");
@@ -613,47 +651,13 @@ async function handleConnectUserApi() {
         publicKey: publicKeyPem
       });
       const authorizationUrl = deviceRequest.verification_uri_with_request || deviceRequest.verification_uri;
-      const approval = new URL(authorizationUrl);
-      if (approval.protocol !== "https:" || approval.origin !== new URL(baseUrl).origin) {
+      const approval = typeof authorizationUrl === "string" ? URL.parse(authorizationUrl) : null;
+      if (approval?.protocol !== "https:" || approval.origin !== new URL(baseUrl).origin) {
         throw new Error("The authorization address does not match this forum. Check the forum address.");
       }
       setUserApiDeviceCode(deviceRequest.user_code);
-      setUserApiStatus("Complete authorization in the Discourse window. This page will update automatically.");
-      window.open(authorizationUrl, "_blank", "noopener");
-      const deadline = Date.now() + (deviceRequest.expires_in || 600) * 1e3;
-      let interval = Math.max(deviceRequest.interval || 5, 1) * 1e3;
-      while (Date.now() < deadline) {
-        await wait(interval);
-        let result;
-        try {
-          result = await pollUserApiDeviceRequest({
-            baseUrl,
-            deviceCode: deviceRequest.device_code
-          });
-        } catch {
-          continue;
-        }
-        if (result.status === "authorized") {
-          payload = result.payload;
-          break;
-        }
-        if (result.status === "access_denied") {
-          throw new Error("Authorization was denied in Discourse.");
-        }
-        if (result.status === "expired_token") {
-          throw new Error("Authorization expired. Try again.");
-        }
-        if (result.status === "slow_down") {
-          interval = Math.min(interval * 2, 3e4);
-          continue;
-        }
-        if (result.status !== "authorization_pending") {
-          throw new Error(`Discourse returned an unexpected authorization status: ${result.status}.`);
-        }
-      }
-      if (!payload) {
-        throw new Error("Authorization timed out. Try again.");
-      }
+      window.open(approval.href, "_blank", "noopener");
+      payload = await waitForDeviceApproval(baseUrl, deviceRequest);
     } else {
       const redirectUrl = getUserApiRedirectUrl();
       const params = new URLSearchParams({
@@ -685,53 +689,39 @@ async function handleConnectUserApi() {
     let decrypted;
     try {
       decrypted = JSON.parse(await decryptUserApiPayload(payload, privateKey));
-    } catch (error) {
-      throw new Error(`Discourse approved access, but credential decryption failed: ${error.message}`, {
-        cause: error
-      });
+    } catch {
+      throw new Error("Could not read the credential returned by Discourse. Try authorizing again.");
     }
-    if (decrypted.nonce !== nonce) {
+    if (decrypted?.nonce !== nonce) {
       throw new Error("Received an invalid authorization payload (nonce mismatch).");
     }
-    if (!decrypted.key) {
+    if (typeof decrypted.key !== "string" || !decrypted.key.trim()) {
       throw new Error("Authorization payload did not include a User API key.");
     }
-    await saveConnection(targetProfileId, {
+    const credentials = {
       baseUrl,
       authMethod: AUTH_METHODS.USER_API,
       userApiKey: decrypted.key,
       userApiClientId: clientId
-    });
-    let username = "";
+    };
+    await saveConnection(targetProfileId, credentials);
+    let username;
     try {
-      const result = await testConnection({
-        baseUrl,
-        authMethod: AUTH_METHODS.USER_API,
-        userApiKey: decrypted.key,
-        userApiClientId: clientId
-      });
-      username = result.username || "";
+      username = await verifiedUsername(credentials);
     } catch (verifyError) {
-      setUserApiStatus(
-        `User API key saved, but verification call failed: ${verifyError.message}`,
-        true
-      );
+      setUserApiStatus(`User API key saved. ${verifyError.message}`, true);
       setStatus("User API key saved, but verification failed.", true);
       return;
     }
     const versionSuffix = capabilities.version ? ` (API v${capabilities.version})` : "";
-    setUserApiStatus(
-      username ? `Connected as @${username}${versionSuffix}.` : `Connected with User API key${versionSuffix}.`
-    );
+    setUserApiStatus(`Connected as @${username}${versionSuffix}.`);
     setStatus("Clip To Discourse is authorized and the credential is saved.");
   } catch (error) {
     const message = error.message || "User API authorization failed before Discourse returned a credential. Check site support and try again.";
     setUserApiStatus(message, true);
     setStatus(message, true);
   } finally {
-    if (!fields.userApiKey.value.trim()) {
-      setUserApiDeviceCode();
-    }
+    setUserApiDeviceCode();
     setBusy(false);
   }
 }

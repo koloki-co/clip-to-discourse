@@ -3,7 +3,7 @@ import {
   cacheProfileIcon,
   isProfileConnected,
   withStorageLock
-} from "./chunk-4DI5V7YN.js";
+} from "./chunk-U3P63OR3.js";
 
 // shared/favicon.js
 var CACHE_KEY = "faviconCache";

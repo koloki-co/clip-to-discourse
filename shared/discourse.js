@@ -5,6 +5,9 @@ import { AUTH_METHODS } from "./constants.js";
 import { positiveId } from "./destination.js";
 import { isValidForumUrl } from "./forum-url.js";
 
+// Only device polling retries these errors. Retrying a post could duplicate it.
+export class TransientForumError extends Error {}
+
 // Check the destination at the point of use, including requests made from
 // saved profiles and the background shortcut. Never forward keys on redirects.
 async function forumRequest(baseUrl, path, options) {
@@ -16,27 +19,38 @@ async function forumRequest(baseUrl, path, options) {
   } catch (error) {
     // Let callers distinguish deliberate cancellation from a network failure.
     if (error?.name === "AbortError") throw error;
-    throw new Error(
-      "Could not reach the forum. Check your network connection and the Base URL in Settings. "
-        + "If the address is correct, the site may be offline, blocking the request or redirecting it.",
+    throw new TransientForumError(
+      "Could not reach the forum. Check your network connection and the forum address in Settings. "
+        + "If the site redirects, use its final HTTPS address.",
       { cause: error }
     );
   }
 }
 
-// Read a successful response body as JSON, explaining unreadable responses
-// instead of surfacing a raw parser error.
-async function readJson(response, context) {
+// These endpoints require a JSON object. A login page can also return HTTP 200.
+async function readForumObject(response, operation) {
+  await checkResponse(response, operation);
+  let data;
   try {
-    return await response.json();
+    data = await response.json();
   } catch (error) {
     if (error?.name === "AbortError") throw error;
-    throw new Error(
-      `Discourse returned a response that could not be read during ${context}. `
-        + "Check that the Base URL points to the forum itself, not a login page or proxy, and try again.",
-      { cause: error }
-    );
+    // A connection can drop after the response headers arrive.
+    if (error instanceof TypeError) {
+      throw new TransientForumError(`Could not finish ${operation}. Check your network connection.`, { cause: error });
+    }
+    throw unreadableResponse(operation, error);
   }
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw unreadableResponse(operation);
+  return data;
+}
+
+function unreadableResponse(operation, cause) {
+  return new Error(
+    `Could not read the forum response while ${operation}. `
+      + "Check the forum address in Settings. A login page or proxy may be blocking access.",
+    { cause }
+  );
 }
 
 export async function getTopicTitle(profile, topicId, signal) {
@@ -46,8 +60,8 @@ export async function getTopicTitle(profile, topicId, signal) {
     signal
   });
   if (!response.ok) return "";
-  const topic = await response.json();
-  return topic?.id === id && typeof topic.title === "string" ? topic.title : "";
+  const topic = await readForumObject(response, "looking up the topic");
+  return topic.id === id && typeof topic.title === "string" ? topic.title : "";
 }
 
 function buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApiClientId }) {
@@ -80,27 +94,21 @@ function buildAuthHeaders({ authMethod, apiUsername, apiKey, userApiKey, userApi
 }
 
 async function extractErrorMessage(response) {
-  let data = null;
-  let rawText = "";
-
+  // A response body can only be read once. Never show an HTML error page.
   try {
-    data = await response.json();
-  } catch {
-    try {
-      rawText = await response.text();
-    } catch {
-      rawText = "";
-    }
+    const data = await response.json();
+    const errors = data?.errors || data?.error;
+    if (typeof errors === "string") return errors;
+    if (Array.isArray(errors)) return errors.filter(message => typeof message === "string").join(", ");
+  } catch (error) {
+    if (error?.name === "AbortError") throw error;
   }
-
-  if (data && (data.errors || data.error)) {
-    return (data.errors || data.error).toString();
-  }
-
-  return rawText || response.statusText;
+  return response.statusText || "";
 }
 
-function actionableDiscourseError(response, detail, context) {
+async function checkResponse(response, context) {
+  if (response.ok) return;
+  const detail = await extractErrorMessage(response);
   const normalized = detail.toLowerCase();
   let guidance;
 
@@ -119,16 +127,20 @@ function actionableDiscourseError(response, detail, context) {
       ? "Discourse accepted the credential but refused this action. Check that the account can post to the selected category or topic and that write scope is enabled."
       : "Discourse refused this authorization request. Check User API scopes, allowed groups, and the account's site permissions.";
   } else if (response.status === 404) {
-    guidance = "The expected Discourse API endpoint was not found. Check the Base URL and confirm the site is a supported, current Discourse installation.";
+    guidance = "The expected Discourse API endpoint was not found. Check the forum address in Settings and confirm the site supports this request.";
   } else if (response.status === 429) {
     guidance = "Discourse is rate-limiting requests. Wait a few minutes before trying again.";
   } else if (response.status >= 500) {
     guidance = "The Discourse site encountered a server error. Retry later or ask the site administrator to inspect the server logs.";
   } else {
-    guidance = "Discourse rejected the request. Check the Base URL, authentication method, account permissions, and selected destination.";
+    guidance = "Discourse rejected the request. Check the forum address in Settings, authentication method, account permissions, and selected destination.";
   }
 
-  return `${guidance} Server response: ${detail || `HTTP ${response.status}`}`;
+  const message = `${guidance} Server response: ${detail || `HTTP ${response.status}`}`;
+  if (response.status === 408 || response.status === 429 || response.status >= 500) {
+    throw new TransientForumError(message);
+  }
+  throw new Error(message);
 }
 
 /**
@@ -162,10 +174,7 @@ export async function createPost({
     body: JSON.stringify(payload)
   });
 
-  if (!response.ok) {
-    const errorMessage = await extractErrorMessage(response);
-    throw new Error(actionableDiscourseError(response, errorMessage, "posting"));
-  }
+  await checkResponse(response, "posting");
 
   // A 2xx response means the post was created even if the body is not JSON;
   // returning an empty object keeps callers from treating success as failure.
@@ -187,8 +196,8 @@ export async function createPost({
  * @param {string} [options.apiKey] - Required for `ADMIN_API_KEY` auth.
  * @param {string} [options.userApiKey] - Required for `USER_API` auth.
  * @param {string} [options.userApiClientId] - Optional client id sent alongside a User API key.
- * @returns {Promise<{data: object|null, username: string}>} The raw JSON response and the resolved username (empty string if not resolvable).
- * @throws {Error} With actionable guidance if credentials are missing or Discourse returns a non-2xx response.
+ * @returns {Promise<{data: object, username: string}>} The raw JSON response and the resolved username (empty string if not resolvable).
+ * @throws {Error} If credentials are missing, the request fails or the session response is unreadable.
  */
 export async function testConnection({
   baseUrl,
@@ -206,19 +215,9 @@ export async function testConnection({
     }
   });
 
-  if (!response.ok) {
-    const errorMessage = await extractErrorMessage(response);
-    throw new Error(actionableDiscourseError(response, errorMessage, "connection test"));
-  }
-
-  let data;
-  try {
-    data = await response.json();
-  } catch {
-    data = null;
-  }
-  const username = data?.current_user?.username || data?.user?.username || "";
-  return { data, username };
+  const data = await readForumObject(response, "testing the connection");
+  const username = data.current_user?.username || data.user?.username;
+  return { data, username: typeof username === "string" ? username.trim() : "" };
 }
 
 /**
@@ -252,24 +251,22 @@ export async function listCategories({
     }
   });
 
-  if (!response.ok) {
-    const errorMessage = await extractErrorMessage(response);
-    throw new Error(actionableDiscourseError(response, errorMessage, "category loading"));
-  }
-
-  const data = await readJson(response, "category loading");
-  const categories = Array.isArray(data.categories)
+  const data = await readForumObject(response, "loading categories");
+  const entries = Array.isArray(data.categories)
     ? data.categories
     : data.category_list?.categories;
-  if (!Array.isArray(categories)) {
+  if (!Array.isArray(entries)) {
     throw new Error("Discourse returned an unexpected category response. The site may need to be updated.");
   }
 
+  const categories = entries.filter((category) =>
+    Number.isSafeInteger(category?.id) && category.id > 0 &&
+    typeof category.name === "string" && category.name.trim()
+  );
   const namesById = new Map(categories.map((category) => [category.id, category.name]));
   const featured = new Set(Array.isArray(data.topic_featured_link_allowed_category_ids)
     ? data.topic_featured_link_allowed_category_ids : []);
   return categories
-    .filter((category) => Number.isInteger(category.id) && category.name)
     .map((category) => ({
       id: category.id,
       ...(featured.has(category.id) ? { allowsFeaturedLink: true } : {}),
@@ -312,13 +309,8 @@ export async function listTags({
     }
   });
 
-  if (!response.ok) {
-    const errorMessage = await extractErrorMessage(response);
-    throw new Error(actionableDiscourseError(response, errorMessage, "tag loading"));
-  }
-
-  const data = await readJson(response, "tag loading");
-  if (!Array.isArray(data?.tags)) {
+  const data = await readForumObject(response, "loading tags");
+  if (!Array.isArray(data.tags)) {
     throw new Error("Discourse returned an unexpected tag response. The site may need to be updated.");
   }
 
@@ -364,10 +356,7 @@ export async function checkUserApiVersion({ baseUrl }) {
     );
   }
 
-  if (!response.ok) {
-    const errorMessage = await extractErrorMessage(response);
-    throw new Error(actionableDiscourseError(response, errorMessage, "support check"));
-  }
+  await checkResponse(response, "support check");
 
   return {
     version: response.headers.get("Auth-Api-Version") || response.headers.get("auth-api-version") || "",
@@ -414,14 +403,14 @@ export async function createUserApiDeviceRequest({
     })
   });
 
-  if (!response.ok) {
-    const errorMessage = await extractErrorMessage(response);
-    throw new Error(actionableDiscourseError(response, errorMessage, "authorization"));
-  }
-
-  const data = await readJson(response, "authorization");
-  if (!data.device_code || !data.user_code || !data.verification_uri) {
-    throw new Error("Discourse returned an incomplete device authorization response.");
+  const data = await readForumObject(response, "starting authorization");
+  const required = [data.device_code, data.user_code, data.verification_uri];
+  const timings = [data.interval, data.expires_in];
+  // Browser timers use signed 32-bit milliseconds. Overflow can cause immediate retries.
+  const validDelay = seconds => seconds == null ||
+    (Number.isFinite(seconds) && seconds > 0 && seconds * 1000 <= 2 ** 31 - 1);
+  if (!required.every(value => typeof value === "string" && value.trim()) || !timings.every(validDelay)) {
+    throw new Error("Discourse returned invalid device authorization details. Check the forum address in Settings.");
   }
 
   return data;
@@ -444,14 +433,12 @@ export async function pollUserApiDeviceRequest({ baseUrl, deviceCode }) {
     body: JSON.stringify({ device_code: deviceCode })
   });
 
-  if (!response.ok) {
-    const errorMessage = await extractErrorMessage(response);
-    throw new Error(actionableDiscourseError(response, errorMessage, "authorization polling"));
+  const data = await readForumObject(response, "checking authorization");
+  if (typeof data.status !== "string" || !data.status) {
+    throw new Error("Discourse did not return an authorization status. Try authorizing again.");
   }
-
-  const data = await readJson(response, "authorization polling");
-  if (!data.status) {
-    throw new Error("Discourse returned an incomplete authorization status.");
+  if (data.status === "authorized" && (typeof data.payload !== "string" || !data.payload)) {
+    throw new Error("Discourse approved access but did not return a credential. Try authorizing again.");
   }
 
   return data;
@@ -486,8 +473,5 @@ export async function revokeUserApiKey({ baseUrl, userApiKey, userApiClientId })
     headers
   });
 
-  if (!response.ok) {
-    const errorMessage = await extractErrorMessage(response);
-    throw new Error(actionableDiscourseError(response, errorMessage, "revocation"));
-  }
+  await checkResponse(response, "revocation");
 }

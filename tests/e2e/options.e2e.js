@@ -372,6 +372,44 @@ test("connects a fresh profile with User API device approval", async ({ extensio
   expect((await extension.getStorage()).profiles[0].userApiKey).toBe("");
 });
 
+test("retries a temporary outage but reports an unreadable approval response immediately", async ({
+  extension, mockDiscourse, page
+}) => {
+  let polls = 0;
+  await page.route(`${mockDiscourse.baseUrl}/user-api-key/device/poll.json`, route => {
+    polls++;
+    if (polls === 1) return route.fulfill({ status: 503 });
+    return route.fulfill({ contentType: "text/html", body: "<html>Sign in</html>" });
+  });
+  await page.goto(extension.optionsUrl);
+  await page.getByLabel("Forum address (HTTPS)").fill(mockDiscourse.baseUrl);
+  const forum = await openDeviceApproval(page);
+  await expect(page.locator("#userApiStatus")).toContainText("while checking authorization");
+  await expect(page.locator("#userApiDeviceCodePanel")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Authorize Clip To Discourse" })).toBeEnabled();
+  expect(polls).toBe(2);
+  expect((await extension.getStorage()).profiles[0].userApiKey).toBeFalsy();
+  await forum.close();
+});
+
+test("keeps an approved key when the forum cannot confirm the account and allows a recheck", async ({
+  extension, mockDiscourse, page
+}) => {
+  mockDiscourse.setConnectionResponse(200, { current_user: null });
+  await page.goto(extension.optionsUrl);
+  await page.getByLabel("Forum address (HTTPS)").fill(mockDiscourse.baseUrl);
+  const forum = await openDeviceApproval(page);
+  await forum.getByRole("button", { name: "Approve test device" }).click();
+  await expect(page.locator("#userApiStatus")).toContainText("did not confirm your account");
+  await expect(page.locator("#status")).toContainText("User API key saved, but verification failed");
+  expect((await extension.getStorage()).profiles[0].userApiKey).toBe("test-only-user-key");
+
+  mockDiscourse.setConnectionResponse(200, { current_user: { username: "e2e-user" } });
+  await page.getByRole("button", { name: "Test Connection" }).click();
+  await expect(page.locator("#status")).toContainText("authenticated as @e2e-user");
+  await expect(page.locator("#userApiStatus")).toBeEmpty();
+});
+
 test("reconnecting an HTTP profile clears the old admin key and leaves no pending edits", async ({
   extension, mockDiscourse, page
 }) => {
@@ -538,6 +576,23 @@ test("shows an actionable error when Discourse rejects the connection test", asy
   await page.getByRole("button", { name: "Test Connection" }).click();
   await expect(page.getByRole("status").last()).toContainText("Discourse rejected the stored credential");
   await expect(page.getByRole("status").last()).toContainText("Test credential was rejected.");
+});
+
+test("Test Connection distinguishes a login page from a verified account", async ({ extension, mockDiscourse, page }) => {
+  const profile = connectedAdminProfile({ baseUrl: mockDiscourse.baseUrl });
+  await extension.setStorage({ profiles: [profile], activeProfileId: profile.id });
+  await page.route(`${profile.baseUrl}/session/current.json`, route =>
+    route.fulfill({ contentType: "text/html", body: "<html>Sign in</html>" }), { times: 1 });
+  await page.goto(extension.optionsUrl);
+  const check = page.getByRole("button", { name: "Test Connection" });
+  await check.click();
+  await expect(page.locator("#status")).toContainText("Check the forum address in Settings");
+  mockDiscourse.setConnectionResponse(200, { current_user: null });
+  await check.click();
+  await expect(page.locator("#status")).toContainText("did not confirm your account");
+  mockDiscourse.setConnectionResponse(200, { current_user: { username: "e2e-user" } });
+  await check.click();
+  await expect(page.locator("#status")).toContainText("authenticated as @e2e-user");
 });
 
 test("caches the destination favicon when the toolbar setting is enabled", async ({

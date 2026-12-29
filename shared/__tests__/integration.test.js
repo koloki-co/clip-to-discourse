@@ -13,11 +13,19 @@ import {
   listTags,
   pollUserApiDeviceRequest,
   revokeUserApiKey,
-  testConnection
+  testConnection,
+  TransientForumError
 } from "../discourse.js";
 import { AUTH_METHODS, CLIP_STYLES, DESTINATIONS, MAX_TITLE_LENGTH } from "../constants.js";
 
 describe("integration", () => {
+  const forum = { baseUrl: "https://forum.example.com", userApiKey: "test-only", deviceCode: "device" };
+  const forumRequests = [
+    checkUserApiVersion, createUserApiDeviceRequest, pollUserApiDeviceRequest,
+    revokeUserApiKey, testConnection, listCategories, listTags, createPost,
+    (profile) => getTopicTitle(profile, 42)
+  ];
+
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -26,11 +34,9 @@ describe("integration", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     const profile = { baseUrl: "HTTP://forum.example", userApiKey: "test-only" };
-    for (const request of [checkUserApiVersion, createUserApiDeviceRequest, pollUserApiDeviceRequest,
-      revokeUserApiKey, testConnection, listCategories, listTags, createPost]) {
+    for (const request of forumRequests) {
       await expect(request(profile)).rejects.toThrow(/HTTPS/);
     }
-    await expect(getTopicTitle(profile, 42)).rejects.toThrow(/HTTPS/);
     await expect(createPost({ baseUrl: profile.baseUrl, apiUsername: "sample", apiKey: "test-only" }))
       .rejects.toThrow(/HTTPS/);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -249,6 +255,37 @@ describe("integration", () => {
     expect(JSON.parse(options.body)).toEqual({ device_code: "device-secret" });
   });
 
+  it.each(["invalid", -1, 2 ** 31])("rejects an invalid device polling interval of %s seconds", async (interval) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+      device_code: "device", user_code: "ABCD", verification_uri: "https://forum.example.com/activate", interval
+    })));
+    await expect(createUserApiDeviceRequest(forum)).rejects.toThrow(/invalid device authorization details/);
+  });
+
+  it("allows device polling to recover from a lost connection before or during a response", async () => {
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({ ok: true, json: vi.fn().mockRejectedValue(new TypeError("Connection lost")) });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(pollUserApiDeviceRequest(forum)).rejects.toBeInstanceOf(TransientForumError);
+    await expect(pollUserApiDeviceRequest(forum)).rejects.toBeInstanceOf(TransientForumError);
+  });
+
+  it.each([408, 429, 503])("allows device polling to retry HTTP %i", async (status) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status })));
+    await expect(pollUserApiDeviceRequest(forum)).rejects.toBeInstanceOf(TransientForumError);
+  });
+
+  it("stops device polling on expiry", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 410 })));
+    await expect(pollUserApiDeviceRequest(forum)).rejects.not.toBeInstanceOf(TransientForumError);
+  });
+
+  it("reports missing credentials when authorization succeeds without a payload", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ status: "authorized" })));
+    await expect(pollUserApiDeviceRequest(forum)).rejects.toThrow(/did not return a credential/);
+  });
+
   it("throws a clear error when the User API endpoint returns 404", async () => {
     const fetchMock = vi.fn(async () => ({
       ok: false,
@@ -307,6 +344,8 @@ describe("integration", () => {
       ok: true,
       json: async () => ({
         categories: [
+          null,
+          { id: 3, name: {} },
           { id: 2, name: "Support", parent_category_id: 1 },
           { id: 1, name: "Community" },
           { id: 3, name: "Announcements" }
@@ -373,6 +412,53 @@ describe("integration", () => {
       apiUsername: "user",
       apiKey: "key"
     })).rejects.toThrow("unexpected tag response");
+  });
+
+  it("explains network failures for every forum request", async () => {
+    const cause = new TypeError("Failed to fetch");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(cause));
+    for (const request of forumRequests) {
+      await expect(request(forum)).rejects.toMatchObject({
+        message: expect.stringMatching(/^Could not reach the forum\..*network connection.*forum address in Settings/),
+        cause
+      });
+    }
+  });
+
+  it("preserves cancellation before the forum responds", async () => {
+    const abort = new DOMException("The operation was aborted.", "AbortError");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(abort));
+    await expect(listTags(forum)).rejects.toBe(abort);
+  });
+
+  it.each([200, 401])("preserves cancellation while reading an HTTP %i response", async (status) => {
+    const abort = new DOMException("The operation was aborted.", "AbortError");
+    const stream = new ReadableStream({ start(controller) { controller.error(abort); } });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(stream, { status })));
+    await expect(listTags(forum)).rejects.toBe(abort);
+  });
+
+  it.each([
+    ["testing the connection", testConnection],
+    ["loading categories", listCategories],
+    ["loading tags", listTags],
+    ["starting authorization", createUserApiDeviceRequest],
+    ["checking authorization", pollUserApiDeviceRequest],
+    ["looking up the topic", (profile) => getTopicTitle(profile, 42)]
+  ])("explains unexpected responses while %s", async (operation, request) => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(new Response("<html>Sign in</html>"))
+      .mockResolvedValueOnce(Response.json(null)));
+    await expect(request(forum)).rejects.toMatchObject({
+      message: expect.stringContaining(`while ${operation}. Check the forum address in Settings`),
+      cause: expect.any(SyntaxError)
+    });
+    await expect(request(forum)).rejects.toThrow(/Check the forum address in Settings/);
+  });
+
+  it("uses the HTTP status when a failed request returns a login page", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html>Sign in</html>", { status: 401 })));
+    await expect(testConnection(forum)).rejects.toThrow(/rejected the stored credential.*HTTP 401$/);
   });
 
   it("returns an empty username when the response shape is unexpected", async () => {

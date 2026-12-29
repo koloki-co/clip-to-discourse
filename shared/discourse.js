@@ -30,6 +30,7 @@ async function readJson(response, context) {
   try {
     return await response.json();
   } catch (error) {
+    if (error?.name === "AbortError") throw error;
     throw new Error(
       `Discourse returned a response that could not be read during ${context}. `
         + "Check that the Base URL points to the forum itself, not a login page or proxy, and try again.",

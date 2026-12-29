@@ -394,6 +394,13 @@ describe("integration", () => {
       .rejects.toBe(abort);
   });
 
+  it("passes cancellation during body reading through unchanged", async () => {
+    const abort = new DOMException("The operation was aborted.", "AbortError");
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => { throw abort; } })));
+    await expect(listTags({ baseUrl: "https://forum.example.com", userApiKey: "test-only" }))
+      .rejects.toBe(abort);
+  });
+
   it("explains unreadable successful responses", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({
       ok: true,
